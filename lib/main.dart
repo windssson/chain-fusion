@@ -1,17 +1,12 @@
-import 'package:flame/game.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/config/game_settings.dart';
+import 'app/router/app_router.dart';
 import 'app/theme/alchemy_theme.dart';
-import 'core/data/fusions_catalog.dart';
-import 'features/codex/fusion_codex_screen.dart';
-import 'features/deck_builder/deck_builder_screen.dart';
-import 'features/duel/duel_screen.dart';
-import 'features/tournament/tournament_screen.dart';
 import 'services/progress_service.dart';
 import 'services/supabase_service.dart';
-import 'vfx/arena_vfx_game.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +22,7 @@ Future<void> main() async {
   );
 }
 
-class ChainFusionApp extends StatelessWidget {
+class ChainFusionApp extends StatefulWidget {
   const ChainFusionApp({
     super.key,
     this.settings = GameSettings.defaults,
@@ -38,320 +33,47 @@ class ChainFusionApp extends StatelessWidget {
   final PlayerProgressController? progressController;
 
   @override
-  Widget build(BuildContext context) {
-    final controller = progressController ?? PlayerProgressController();
+  State<ChainFusionApp> createState() => _ChainFusionAppState();
+}
 
+class _ChainFusionAppState extends State<ChainFusionApp> {
+  late final PlayerProgressController _progressController;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _progressController =
+        widget.progressController ?? PlayerProgressController();
+    _router = createAppRouter(
+      settings: widget.settings,
+      progressController: _progressController,
+    );
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    if (widget.progressController == null) {
+      _progressController.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return ScreenUtilInit(
       designSize: const Size(390, 844),
       minTextAdapt: true,
       splitScreenMode: true,
       builder: (context, _) {
-        return MaterialApp(
+        return MaterialApp.router(
           title: 'Chain Fusion',
           debugShowCheckedModeBanner: false,
           theme: AlchemyTheme.dark(),
-          home: HomeLobbyScreen(
-            settings: settings,
-            progressController: controller,
-          ),
+          routerConfig: _router,
         );
       },
-    );
-  }
-}
-
-class HomeLobbyScreen extends StatefulWidget {
-  const HomeLobbyScreen({
-    super.key,
-    required this.settings,
-    required this.progressController,
-  });
-
-  final GameSettings settings;
-  final PlayerProgressController progressController;
-
-  @override
-  State<HomeLobbyScreen> createState() => _HomeLobbyScreenState();
-}
-
-class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
-  late final ArenaVfxGame _vfxGame;
-
-  @override
-  void initState() {
-    super.initState();
-    _vfxGame = ArenaVfxGame();
-  }
-
-  void _openDuel(int stage) {
-    final p = widget.progressController.progress;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DuelScreen(
-          initialStage: stage,
-          customPlayerDeck: stage == 0 ? p.activeDeck : null,
-          sharedDiscoveredFusions: Set<String>.from(p.discoveredFusions),
-          onFusionsDiscovered: widget.progressController.addDiscoveredFusions,
-        ),
-      ),
-    );
-  }
-
-  void _openTournament() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => TournamentScreen(
-          progressController: widget.progressController,
-        ),
-      ),
-    );
-  }
-
-  void _openDeckBuilder() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DeckBuilderScreen(
-          progressController: widget.progressController,
-        ),
-      ),
-    );
-  }
-
-  void _openCodex() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => FusionCodexScreen(
-          discoveredFusions:
-              widget.progressController.progress.discoveredFusions,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fusionCount = FusionsCatalog.all.length;
-
-    return ListenableBuilder(
-      listenable: widget.progressController,
-      builder: (context, _) {
-        final p = widget.progressController.progress;
-
-        return Scaffold(
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: GameWidget(game: _vfxGame),
-                ),
-              ),
-              SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 460.w),
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.all(20.r),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            '⚔️ CHAIN FUSION',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 28.sp,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.4,
-                              color: AlchemyTheme.alchemyGold,
-                            ),
-                          ),
-                          SizedBox(height: 6.h),
-                          Text(
-                            '3 Şerit • Canlı Füzyon • Gizli Tuzak & Zincir',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12.5.sp,
-                              color: AlchemyTheme.mutedAsh,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          SizedBox(height: 22.h),
-                          FilledButton.icon(
-                            onPressed: _openTournament,
-                            icon: const Icon(Icons.emoji_events_rounded),
-                            label: const Text('🏆 Roguelike Turnuva (8 Maç)'),
-                          ),
-                          SizedBox(height: 10.h),
-                          OutlinedButton.icon(
-                            onPressed: () => _openDuel(1),
-                            style: _secondaryBtnStyle(
-                              borderColor: AlchemyTheme.alchemyGold,
-                            ),
-                            icon: const Icon(Icons.school_rounded),
-                            label: Text(
-                              '🎓 3 Mini Maç Başla (Öğretici)',
-                              style: TextStyle(
-                                fontSize: 13.5.sp,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: 10.h),
-                          OutlinedButton.icon(
-                            onPressed: () => _openDuel(0),
-                            style: _secondaryBtnStyle(),
-                            icon: const Icon(Icons.bolt_rounded),
-                            label: Text(
-                              '⚔️ Serbest Düello (${p.activeDeck.length} Kart)',
-                              style: TextStyle(
-                                fontSize: 13.5.sp,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: 10.h),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: _openDeckBuilder,
-                                  style: _secondaryBtnStyle(),
-                                  icon: Icon(Icons.style_rounded, size: 18.sp),
-                                  label: Text(
-                                    '🃏 Deste (${p.activeDeck.length}/${p.maxDeckSize})',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12.sp,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 8.w),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: _openCodex,
-                                  style: _secondaryBtnStyle(),
-                                  icon: Icon(
-                                    Icons.menu_book_rounded,
-                                    size: 18.sp,
-                                  ),
-                                  label: Text(
-                                    '📖 Kodeks (${p.discoveredFusions.length}/$fusionCount)',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12.sp,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 18.h),
-                          Card(
-                            child: Padding(
-                              padding: EdgeInsets.all(14.r),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'OYUNCU & SİSTEM DURUMU',
-                                    style: TextStyle(
-                                      fontSize: 11.sp,
-                                      fontWeight: FontWeight.w800,
-                                      color: AlchemyTheme.alchemyGold,
-                                      letterSpacing: 1,
-                                    ),
-                                  ),
-                                  SizedBox(height: 8.h),
-                                  _StatusRow(
-                                    label: 'Altın & Kupa',
-                                    value: '🪙 ${p.gold} • 🏆 ${p.tournamentsWon}',
-                                  ),
-                                  _StatusRow(
-                                    label: 'Açık Kart / Deste Tavanı',
-                                    value:
-                                        '${p.totalOwnedCards()} Kart • Maks ${p.maxDeckSize}',
-                                  ),
-                                  _StatusRow(
-                                    label: '1v1 Ranked PvP',
-                                    value: widget.settings.pvpRankedEnabled
-                                        ? 'AÇIK'
-                                        : 'KAPALI (game_settings)',
-                                  ),
-                                  _StatusRow(
-                                    label: 'Supabase',
-                                    value: SupabaseService.isReady
-                                        ? 'Bağlı'
-                                        : 'Offline Mod',
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  ButtonStyle _secondaryBtnStyle({Color borderColor = AlchemyTheme.stoneBorder}) {
-    return OutlinedButton.styleFrom(
-      foregroundColor: AlchemyTheme.parchmentText,
-      side: BorderSide(color: borderColor, width: 1.4.r),
-      padding: EdgeInsets.symmetric(vertical: 13.h, horizontal: 10.w),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14.r),
-      ),
-    );
-  }
-}
-
-class _StatusRow extends StatelessWidget {
-  const _StatusRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 4.h),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.sp,
-                color: AlchemyTheme.mutedAsh,
-              ),
-            ),
-          ),
-          SizedBox(width: 12.w),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

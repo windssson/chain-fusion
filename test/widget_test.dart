@@ -1,7 +1,10 @@
+import 'package:chain_fusion/app/config/game_settings.dart';
 import 'package:chain_fusion/features/codex/fusion_codex_screen.dart';
+import 'package:chain_fusion/features/daily_puzzle/daily_puzzle_screen.dart';
 import 'package:chain_fusion/features/deck_builder/deck_builder_screen.dart';
 import 'package:chain_fusion/features/duel/duel_screen.dart';
 import 'package:chain_fusion/features/duel/widgets/duel_card_widget.dart';
+import 'package:chain_fusion/features/pvp/pvp_lobby_screen.dart';
 import 'package:chain_fusion/features/tournament/tournament_screen.dart';
 import 'package:chain_fusion/main.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -18,7 +21,68 @@ Widget _wrapWithScreenUtil(Widget home) {
 }
 
 void main() {
-  testWidgets('ChainFusionApp lobby renders and opens Codex, Deck Builder, and Tournament', (
+  testWidgets(
+    'GoRouter navigates cleanly from Lobby to Codex, Deck, Tournament, Puzzle, and PvP',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const ChainFusionApp());
+      await tester.pump();
+
+      expect(find.text('⚔️ CHAIN FUSION'), findsOneWidget);
+
+      // 1. Codex
+      await tester.tap(find.textContaining('📖 Kodeks'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(FusionCodexScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // 2. Deck Builder
+      await tester.tap(find.textContaining('🃏 Deste'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(DeckBuilderScreen), findsOneWidget);
+      expect(find.textContaining('12 / 12 Kart'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // 3. Tournament
+      await tester.tap(find.text('🏆 Roguelike Turnuva (8 Maç)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(TournamentScreen), findsOneWidget);
+      expect(find.textContaining('ARA BOSS: Veba Efendisi'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // 4. Daily Puzzle
+      await tester.tap(find.text('🧩 Bulmaca'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(DailyPuzzleScreen), findsOneWidget);
+      expect(find.textContaining('GÜNÜN ÖNE ÇIKAN BULMACASI'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // 5. 1v1 PvP Lobby (default game_settings -> Ranked locked)
+      await tester.tap(find.text('🌐 1v1 PvP'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(PvpLobbyScreen), findsOneWidget);
+      expect(find.text('Yakında Açılacak 🔒'), findsOneWidget);
+    },
+  );
+
+  testWidgets('PvpLobbyScreen unlocks Ranked button when game_settings enables it', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -26,38 +90,19 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ChainFusionApp());
+    await tester.pumpWidget(
+      const ChainFusionApp(
+        settings: GameSettings(pvpRankedEnabled: true),
+      ),
+    );
     await tester.pump();
 
-    expect(find.text('⚔️ CHAIN FUSION'), findsOneWidget);
-    expect(find.text('🏆 Roguelike Turnuva (8 Maç)'), findsOneWidget);
-
-    // Open Fusion Codex
-    await tester.tap(find.textContaining('📖 Kodeks'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(FusionCodexScreen), findsOneWidget);
-    expect(find.textContaining('Lav Golemi'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.text('🌐 1v1 PvP'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // Open Deck Builder (12/12 starter deck)
-    await tester.tap(find.textContaining('🃏 Deste'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(DeckBuilderScreen), findsOneWidget);
-    expect(find.textContaining('12 / 12 Kart'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    // Open 8-Match Roguelike Tournament
-    await tester.tap(find.text('🏆 Roguelike Turnuva (8 Maç)'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(TournamentScreen), findsOneWidget);
-    expect(find.textContaining('ARA BOSS: Veba Efendisi'), findsOneWidget);
+    expect(find.byType(PvpLobbyScreen), findsOneWidget);
+    expect(find.text('Dereceli Rakip Bul ⚔️'), findsOneWidget);
   });
 
   testWidgets('DuelScreen scales cleanly on compact 360x640 phone & supports summoning', (
