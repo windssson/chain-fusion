@@ -5,6 +5,8 @@ import 'app/config/game_settings.dart';
 import 'app/theme/alchemy_theme.dart';
 import 'core/data/elements_catalog.dart';
 import 'core/data/fusions_catalog.dart';
+import 'features/codex/fusion_codex_screen.dart';
+import 'features/duel/duel_screen.dart';
 import 'services/supabase_service.dart';
 import 'vfx/arena_vfx_game.dart';
 
@@ -45,11 +47,33 @@ class HomeLobbyScreen extends StatefulWidget {
 
 class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
   late final ArenaVfxGame _vfxGame;
+  final Set<String> _discoveredFusions = <String>{};
 
   @override
   void initState() {
     super.initState();
     _vfxGame = ArenaVfxGame();
+  }
+
+  void _openDuel(int stage) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DuelScreen(
+          initialStage: stage,
+          sharedDiscoveredFusions: _discoveredFusions,
+        ),
+      ),
+    );
+  }
+
+  void _openCodex() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FusionCodexScreen(
+          discoveredFusions: _discoveredFusions,
+        ),
+      ),
+    );
   }
 
   @override
@@ -69,7 +93,7 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460),
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -96,22 +120,67 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
+                      FilledButton.icon(
+                        onPressed: () => _openDuel(1),
+                        icon: const Icon(Icons.school_rounded),
+                        label: const Text('🎓 3 Mini Maç Başla (Öğretici)'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => _openDuel(0),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AlchemyTheme.parchmentText,
+                          side: const BorderSide(
+                            color: AlchemyTheme.alchemyGold,
+                            width: 1.5,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.bolt_rounded),
+                        label: const Text(
+                          '⚔️ Serbest Düello (20 LP)',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: _openCodex,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AlchemyTheme.parchmentText,
+                          side: const BorderSide(
+                            color: AlchemyTheme.stoneBorder,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.menu_book_rounded),
+                        label: Text(
+                          '📖 Füzyon Kodeksi ($fusionCount Tarif)',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                       Card(
                         child: Padding(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'HAFTA 1 ÇEKİRDEK HAZIR',
+                                'SİSTEM DURUMU',
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
                                   color: AlchemyTheme.alchemyGold,
                                   letterSpacing: 1,
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               _StatusRow(
                                 label: 'Başlangıç Destesi',
                                 value: '$starterCount Kart (4 Element × 3)',
@@ -121,13 +190,13 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
                                 value: '$fusionCount Kombinasyon',
                               ),
                               _StatusRow(
-                                label: '1v1 Ranked PvP (game_settings)',
+                                label: '1v1 Ranked PvP',
                                 value: widget.settings.pvpRankedEnabled
                                     ? 'AÇIK'
-                                    : 'KAPALI (Flag ile açılır)',
+                                    : 'KAPALI (game_settings)',
                               ),
                               _StatusRow(
-                                label: 'Supabase Bağlantısı',
+                                label: 'Supabase',
                                 value: SupabaseService.isReady
                                     ? 'Bağlı'
                                     : 'Offline Mod',
@@ -135,19 +204,6 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: () {
-                          final box = context.findRenderObject() as RenderBox?;
-                          if (box != null) {
-                            _vfxGame.playFusionBurst(
-                              Offset(box.size.width / 2, box.size.height / 2),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.auto_awesome),
-                        label: const Text('Simya VFX Test Et ✨'),
                       ),
                     ],
                   ),
@@ -177,7 +233,7 @@ class _StatusRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 13, color: AlchemyTheme.mutedAsh),
+              style: const TextStyle(fontSize: 12.5, color: AlchemyTheme.mutedAsh),
             ),
           ),
           const SizedBox(width: 12),
@@ -185,7 +241,7 @@ class _StatusRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
             ),
           ),
         ],

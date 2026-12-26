@@ -5,7 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flame/particles.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Transparent Flame VFX overlay rendered over/under the Flutter Duel UI.
+/// Transparent Flame VFX overlay rendered over the Flutter Duel UI.
 /// Provides ambient Dark Fantasy alchemy ash/embers and on-demand combat bursts.
 class ArenaVfxGame extends FlameGame {
   ArenaVfxGame({int? seed}) : _rng = Random(seed);
@@ -99,6 +99,57 @@ class ArenaVfxGame extends FlameGame {
               child: CircleParticle(
                 radius: 2 + _rng.nextDouble() * 2,
                 paint: Paint()..color = color,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Triggers a mystic purple shockwave when a face-down trap flips open.
+  void playTrapWave(Offset screenOffset) {
+    final pos = Vector2(screenOffset.dx, screenOffset.dy);
+    add(
+      ParticleSystemComponent(
+        position: pos,
+        particle: Particle.generate(
+          count: 20,
+          lifespan: 0.5,
+          generator: (i) {
+            final angle = (i / 20) * pi * 2;
+            final speed = 95 + _rng.nextDouble() * 45;
+            return AcceleratedParticle(
+              speed: Vector2(cos(angle) * speed, sin(angle) * speed),
+              child: CircleParticle(
+                radius: 2.2,
+                paint: Paint()..color = const Color(0xFFC084FC),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Triggers dark ash scatter when a unit is destroyed.
+  void playAshScatter(Offset screenOffset) {
+    final pos = Vector2(screenOffset.dx, screenOffset.dy);
+    add(
+      ParticleSystemComponent(
+        position: pos,
+        particle: Particle.generate(
+          count: 18,
+          lifespan: 0.6,
+          generator: (i) {
+            final vx = (_rng.nextDouble() - 0.5) * 90;
+            final vy = -35 - _rng.nextDouble() * 75;
+            return AcceleratedParticle(
+              speed: Vector2(vx, vy),
+              acceleration: Vector2(0, 40),
+              child: CircleParticle(
+                radius: 2.0 + _rng.nextDouble() * 1.8,
+                paint: Paint()..color = const Color(0xBB9B95A8),
               ),
             );
           },
