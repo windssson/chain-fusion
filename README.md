@@ -30,6 +30,6 @@ flutter run \
 
 ## Roadmap
 - [x] **Week 1:** Pure Dart `MatchEngine`, 6 elements (12-card starter pool), 21 fusions, Reverse LIFO Chain, `DuelAi` (Easy/Normal/Hard), Supabase SQL schema & RLS, unit tests
-- [ ] **Week 2:** Vertical Dark Fantasy Duel UI, drag-and-drop curved arrow, visual VS Chain panel, 3-Mini-Match onboarding, Flame VFX bridge
+- [x] **Week 2:** Vertical Dark Fantasy Duel UI, drag-and-drop & tap controls, Visual VS Chain panel, 3-Mini-Match onboarding, Fusion Codex, Flame VFX bridge
 - [ ] **Week 3:** 12→20 card unlock progression, Deck Builder, 8-match Roguelike Tournament (Relics + Bosses), Fusion Codex
 - [ ] **Week 4:** Supabase Edge Functions (`match-create`, `match-join`, `match-action`), Realtime 1v1 PvP (Friend Room + Ranked flag), Daily Puzzle
