@@ -1,12 +1,15 @@
 import 'package:flame/game.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/config/game_settings.dart';
 import 'app/theme/alchemy_theme.dart';
-import 'core/data/elements_catalog.dart';
 import 'core/data/fusions_catalog.dart';
 import 'features/codex/fusion_codex_screen.dart';
+import 'features/deck_builder/deck_builder_screen.dart';
 import 'features/duel/duel_screen.dart';
+import 'features/tournament/tournament_screen.dart';
+import 'services/progress_service.dart';
 import 'services/supabase_service.dart';
 import 'vfx/arena_vfx_game.dart';
 
@@ -14,32 +17,58 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseService.initialize();
   final settings = await SupabaseService.fetchGameSettings();
-  runApp(ChainFusionApp(settings: settings));
+  final progressController = PlayerProgressController();
+  await progressController.load();
+  runApp(
+    ChainFusionApp(
+      settings: settings,
+      progressController: progressController,
+    ),
+  );
 }
 
 class ChainFusionApp extends StatelessWidget {
   const ChainFusionApp({
     super.key,
     this.settings = GameSettings.defaults,
+    this.progressController,
   });
 
   final GameSettings settings;
+  final PlayerProgressController? progressController;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Chain Fusion',
-      debugShowCheckedModeBanner: false,
-      theme: AlchemyTheme.dark(),
-      home: HomeLobbyScreen(settings: settings),
+    final controller = progressController ?? PlayerProgressController();
+
+    return ScreenUtilInit(
+      designSize: const Size(390, 844),
+      minTextAdapt: true,
+      splitScreenMode: true,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Chain Fusion',
+          debugShowCheckedModeBanner: false,
+          theme: AlchemyTheme.dark(),
+          home: HomeLobbyScreen(
+            settings: settings,
+            progressController: controller,
+          ),
+        );
+      },
     );
   }
 }
 
 class HomeLobbyScreen extends StatefulWidget {
-  const HomeLobbyScreen({super.key, required this.settings});
+  const HomeLobbyScreen({
+    super.key,
+    required this.settings,
+    required this.progressController,
+  });
 
   final GameSettings settings;
+  final PlayerProgressController progressController;
 
   @override
   State<HomeLobbyScreen> createState() => _HomeLobbyScreenState();
@@ -47,7 +76,6 @@ class HomeLobbyScreen extends StatefulWidget {
 
 class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
   late final ArenaVfxGame _vfxGame;
-  final Set<String> _discoveredFusions = <String>{};
 
   @override
   void initState() {
@@ -56,11 +84,34 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
   }
 
   void _openDuel(int stage) {
+    final p = widget.progressController.progress;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => DuelScreen(
           initialStage: stage,
-          sharedDiscoveredFusions: _discoveredFusions,
+          customPlayerDeck: stage == 0 ? p.activeDeck : null,
+          sharedDiscoveredFusions: Set<String>.from(p.discoveredFusions),
+          onFusionsDiscovered: widget.progressController.addDiscoveredFusions,
+        ),
+      ),
+    );
+  }
+
+  void _openTournament() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TournamentScreen(
+          progressController: widget.progressController,
+        ),
+      ),
+    );
+  }
+
+  void _openDeckBuilder() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DeckBuilderScreen(
+          progressController: widget.progressController,
         ),
       ),
     );
@@ -70,7 +121,8 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => FusionCodexScreen(
-          discoveredFusions: _discoveredFusions,
+          discoveredFusions:
+              widget.progressController.progress.discoveredFusions,
         ),
       ),
     );
@@ -78,140 +130,188 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final starterCount = ElementsCatalog.buildStarterDeck().length;
     final fusionCount = FusionsCatalog.all.length;
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: GameWidget(game: _vfxGame),
-            ),
-          ),
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        '⚔️ CHAIN FUSION',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
-                          color: AlchemyTheme.alchemyGold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        '3 Şerit • Canlı Füzyon • Gizli Tuzak & Zincir',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AlchemyTheme.mutedAsh,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton.icon(
-                        onPressed: () => _openDuel(1),
-                        icon: const Icon(Icons.school_rounded),
-                        label: const Text('🎓 3 Mini Maç Başla (Öğretici)'),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: () => _openDuel(0),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AlchemyTheme.parchmentText,
-                          side: const BorderSide(
-                            color: AlchemyTheme.alchemyGold,
-                            width: 1.5,
+    return ListenableBuilder(
+      listenable: widget.progressController,
+      builder: (context, _) {
+        final p = widget.progressController.progress;
+
+        return Scaffold(
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: GameWidget(game: _vfxGame),
+                ),
+              ),
+              SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 460.w),
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.all(20.r),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '⚔️ CHAIN FUSION',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 28.sp,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.4,
+                              color: AlchemyTheme.alchemyGold,
+                            ),
                           ),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                          SizedBox(height: 6.h),
+                          Text(
+                            '3 Şerit • Canlı Füzyon • Gizli Tuzak & Zincir',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5.sp,
+                              color: AlchemyTheme.mutedAsh,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        icon: const Icon(Icons.bolt_rounded),
-                        label: const Text(
-                          '⚔️ Serbest Düello (20 LP)',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: _openCodex,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AlchemyTheme.parchmentText,
-                          side: const BorderSide(
-                            color: AlchemyTheme.stoneBorder,
+                          SizedBox(height: 22.h),
+                          FilledButton.icon(
+                            onPressed: _openTournament,
+                            icon: const Icon(Icons.emoji_events_rounded),
+                            label: const Text('🏆 Roguelike Turnuva (8 Maç)'),
                           ),
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                          SizedBox(height: 10.h),
+                          OutlinedButton.icon(
+                            onPressed: () => _openDuel(1),
+                            style: _secondaryBtnStyle(
+                              borderColor: AlchemyTheme.alchemyGold,
+                            ),
+                            icon: const Icon(Icons.school_rounded),
+                            label: Text(
+                              '🎓 3 Mini Maç Başla (Öğretici)',
+                              style: TextStyle(
+                                fontSize: 13.5.sp,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
-                        ),
-                        icon: const Icon(Icons.menu_book_rounded),
-                        label: Text(
-                          '📖 Füzyon Kodeksi ($fusionCount Tarif)',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          SizedBox(height: 10.h),
+                          OutlinedButton.icon(
+                            onPressed: () => _openDuel(0),
+                            style: _secondaryBtnStyle(),
+                            icon: const Icon(Icons.bolt_rounded),
+                            label: Text(
+                              '⚔️ Serbest Düello (${p.activeDeck.length} Kart)',
+                              style: TextStyle(
+                                fontSize: 13.5.sp,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 10.h),
+                          Row(
                             children: [
-                              const Text(
-                                'SİSTEM DURUMU',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AlchemyTheme.alchemyGold,
-                                  letterSpacing: 1,
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _openDeckBuilder,
+                                  style: _secondaryBtnStyle(),
+                                  icon: Icon(Icons.style_rounded, size: 18.sp),
+                                  label: Text(
+                                    '🃏 Deste (${p.activeDeck.length}/${p.maxDeckSize})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              _StatusRow(
-                                label: 'Başlangıç Destesi',
-                                value: '$starterCount Kart (4 Element × 3)',
-                              ),
-                              _StatusRow(
-                                label: 'Füzyon Kodeksi',
-                                value: '$fusionCount Kombinasyon',
-                              ),
-                              _StatusRow(
-                                label: '1v1 Ranked PvP',
-                                value: widget.settings.pvpRankedEnabled
-                                    ? 'AÇIK'
-                                    : 'KAPALI (game_settings)',
-                              ),
-                              _StatusRow(
-                                label: 'Supabase',
-                                value: SupabaseService.isReady
-                                    ? 'Bağlı'
-                                    : 'Offline Mod',
+                              SizedBox(width: 8.w),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _openCodex,
+                                  style: _secondaryBtnStyle(),
+                                  icon: Icon(
+                                    Icons.menu_book_rounded,
+                                    size: 18.sp,
+                                  ),
+                                  label: Text(
+                                    '📖 Kodeks (${p.discoveredFusions.length}/$fusionCount)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                        ),
+                          SizedBox(height: 18.h),
+                          Card(
+                            child: Padding(
+                              padding: EdgeInsets.all(14.r),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'OYUNCU & SİSTEM DURUMU',
+                                    style: TextStyle(
+                                      fontSize: 11.sp,
+                                      fontWeight: FontWeight.w800,
+                                      color: AlchemyTheme.alchemyGold,
+                                      letterSpacing: 1,
+                                    ),
+                                  ),
+                                  SizedBox(height: 8.h),
+                                  _StatusRow(
+                                    label: 'Altın & Kupa',
+                                    value: '🪙 ${p.gold} • 🏆 ${p.tournamentsWon}',
+                                  ),
+                                  _StatusRow(
+                                    label: 'Açık Kart / Deste Tavanı',
+                                    value:
+                                        '${p.totalOwnedCards()} Kart • Maks ${p.maxDeckSize}',
+                                  ),
+                                  _StatusRow(
+                                    label: '1v1 Ranked PvP',
+                                    value: widget.settings.pvpRankedEnabled
+                                        ? 'AÇIK'
+                                        : 'KAPALI (game_settings)',
+                                  ),
+                                  _StatusRow(
+                                    label: 'Supabase',
+                                    value: SupabaseService.isReady
+                                        ? 'Bağlı'
+                                        : 'Offline Mod',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        );
+      },
+    );
+  }
+
+  ButtonStyle _secondaryBtnStyle({Color borderColor = AlchemyTheme.stoneBorder}) {
+    return OutlinedButton.styleFrom(
+      foregroundColor: AlchemyTheme.parchmentText,
+      side: BorderSide(color: borderColor, width: 1.4.r),
+      padding: EdgeInsets.symmetric(vertical: 13.h, horizontal: 10.w),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14.r),
       ),
     );
   }
@@ -226,22 +326,28 @@ class _StatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.symmetric(vertical: 4.h),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12.5, color: AlchemyTheme.mutedAsh),
+              style: TextStyle(
+                fontSize: 12.sp,
+                color: AlchemyTheme.mutedAsh,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12.w),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

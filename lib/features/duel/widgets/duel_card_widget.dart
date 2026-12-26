@@ -1,3 +1,4 @@
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/alchemy_theme.dart';
@@ -28,7 +29,7 @@ Color elementAccentColor(ElementType? type, {bool isFusion = false}) {
 }
 
 /// Dark Fantasy TCG card for a core element in the player's hand.
-/// Displays unit stats AND the printed single-effect trap badge at the bottom.
+/// Scaled with `flutter_screenutil` and prints the single-effect trap badge.
 class HandCardWidget extends StatelessWidget {
   const HandCardWidget({
     super.key,
@@ -52,21 +53,21 @@ class HandCardWidget extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        width: 82,
-        padding: const EdgeInsets.all(6),
-        transform: Matrix4.translationValues(0, selected ? -6 : 0, 0),
+        width: 82.w,
+        padding: EdgeInsets.all(6.r),
+        transform: Matrix4.translationValues(0, selected ? -6.h : 0, 0),
         decoration: BoxDecoration(
           color: AlchemyTheme.stoneCard,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(12.r),
           border: Border.all(
             color: selected ? AlchemyTheme.alchemyGold : accent.withAlpha(180),
-            width: selected ? 2.2 : 1.4,
+            width: selected ? 2.2.r : 1.4.r,
           ),
           boxShadow: [
             if (selected)
               BoxShadow(
                 color: AlchemyTheme.alchemyGold.withAlpha(90),
-                blurRadius: 12,
+                blurRadius: 12.r,
               ),
           ],
         ),
@@ -77,15 +78,15 @@ class HandCardWidget extends StatelessWidget {
               def.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
+              style: TextStyle(
+                fontSize: 11.sp,
                 fontWeight: FontWeight.w800,
                 color: AlchemyTheme.parchmentText,
               ),
             ),
-            const SizedBox(height: 3),
-            Text(def.icon, style: const TextStyle(fontSize: 22)),
-            const SizedBox(height: 4),
+            SizedBox(height: 3.h),
+            Text(def.icon, style: TextStyle(fontSize: 22.sp)),
+            SizedBox(height: 4.h),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -94,13 +95,13 @@ class HandCardWidget extends StatelessWidget {
               ],
             ),
             if (showTrapBadge) ...[
-              const SizedBox(height: 5),
+              SizedBox(height: 5.h),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
                 decoration: BoxDecoration(
                   color: AlchemyTheme.mysticPurple.withAlpha(45),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(6.r),
                   border: Border.all(
                     color: AlchemyTheme.mysticPurple.withAlpha(140),
                   ),
@@ -110,10 +111,10 @@ class HandCardWidget extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 9.5,
+                  style: TextStyle(
+                    fontSize: 9.sp,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFFE9D5FF),
+                    color: const Color(0xFFE9D5FF),
                   ),
                 ),
               ),
@@ -163,7 +164,7 @@ class BoardUnitCard extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 6.h),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -173,16 +174,18 @@ class BoardUnitCard extends StatelessWidget {
               AlchemyTheme.stoneCard,
             ],
           ),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(12.r),
           border: Border.all(
             color: borderColor,
-            width: selected || isHighlightTarget || unit.isFusion ? 2.2 : 1.4,
+            width: (selected || isHighlightTarget || unit.isFusion)
+                ? 2.2.r
+                : 1.4.r,
           ),
           boxShadow: [
             if (unit.isFusion || selected)
               BoxShadow(
                 color: borderColor.withAlpha(75),
-                blurRadius: 10,
+                blurRadius: 10.r,
               ),
           ],
         ),
@@ -198,7 +201,7 @@ class BoardUnitCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 10.5.sp,
                       fontWeight: FontWeight.w800,
                       color: unit.isFusion
                           ? AlchemyTheme.alchemyGold
@@ -207,12 +210,12 @@ class BoardUnitCard extends StatelessWidget {
                   ),
                 ),
                 if (unit.isFusion)
-                  const Text('✨', style: TextStyle(fontSize: 10)),
+                  Text('✨', style: TextStyle(fontSize: 10.sp)),
               ],
             ),
             Text(
               unit.icon,
-              style: TextStyle(fontSize: unit.isFusion ? 26 : 22),
+              style: TextStyle(fontSize: unit.isFusion ? 25.sp : 21.sp),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -244,7 +247,7 @@ class _StatChip extends StatelessWidget {
     return Text(
       label,
       style: TextStyle(
-        fontSize: 11,
+        fontSize: 11.sp,
         fontWeight: FontWeight.w900,
         color: color,
       ),

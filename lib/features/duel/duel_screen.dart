@@ -1,9 +1,12 @@
 import 'package:flame/game.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/alchemy_theme.dart';
 import '../../core/data/elements_catalog.dart';
+import '../../core/engine/models/element_type.dart';
 import '../../core/engine/models/match_models.dart';
+import '../../core/engine/modifiers/rule_modifier.dart';
 import '../../vfx/arena_vfx_game.dart';
 import '../../vfx/slot_anchor_registry.dart';
 import '../codex/fusion_codex_screen.dart';
@@ -11,24 +14,39 @@ import 'duel_controller.dart';
 import 'widgets/chain_panel.dart';
 import 'widgets/duel_card_widget.dart';
 
-/// Playable vertical Dark Fantasy 3-Lane Duel Arena with:
-/// - Transparent Flame VFX overlay (`ArenaVfxGame`) anchored to live slots
-/// - Drag-and-Drop (`Draggable` + `DragTarget`) AND Tap-to-Select controls
-/// - 3-Mini-Match progressive onboarding + Free Duel mode
-/// - Inline Visual VS Chain panel (zero clipping)
+/// Playable vertical Dark Fantasy 3-Lane Duel Arena scaled with `ScreenUtil`.
+/// Powers 3-Mini-Match Onboarding, Free Duel, and 8-Match Roguelike Tournament.
 class DuelScreen extends StatefulWidget {
   const DuelScreen({
     super.key,
     this.initialStage = 1,
+    this.initialDifficulty = AiDifficulty.easy,
     this.sharedDiscoveredFusions,
     this.aiStepDelay = const Duration(milliseconds: 420),
     this.seed,
+    this.customPlayerDeck,
+    this.customEnemyDeck,
+    this.customConfig,
+    this.customBadge,
+    this.customEnemyName,
+    this.customRuleBanner,
+    this.modifiers = const [],
+    this.onFusionsDiscovered,
   });
 
   final int initialStage;
+  final AiDifficulty initialDifficulty;
   final Set<String>? sharedDiscoveredFusions;
   final Duration aiStepDelay;
   final int? seed;
+  final List<ElementType>? customPlayerDeck;
+  final List<ElementType>? customEnemyDeck;
+  final MatchConfig? customConfig;
+  final String? customBadge;
+  final String? customEnemyName;
+  final String? customRuleBanner;
+  final List<RuleModifier> modifiers;
+  final void Function(Set<String> fusions)? onFusionsDiscovered;
 
   @override
   State<DuelScreen> createState() => _DuelScreenState();
@@ -46,11 +64,20 @@ class _DuelScreenState extends State<DuelScreen> {
     _anchors = SlotAnchorRegistry();
     _controller = DuelController(
       initialStage: widget.initialStage,
+      initialDifficulty: widget.initialDifficulty,
       vfxGame: _vfxGame,
       anchors: _anchors,
       aiStepDelay: widget.aiStepDelay,
       seed: widget.seed,
       sharedDiscoveredFusions: widget.sharedDiscoveredFusions,
+      customPlayerDeck: widget.customPlayerDeck,
+      customEnemyDeck: widget.customEnemyDeck,
+      customConfig: widget.customConfig,
+      customBadge: widget.customBadge,
+      customEnemyName: widget.customEnemyName,
+      customRuleBanner: widget.customRuleBanner,
+      modifiers: widget.modifiers,
+      onFusionsDiscovered: widget.onFusionsDiscovered,
     );
   }
 
@@ -74,60 +101,60 @@ class _DuelScreenState extends State<DuelScreen> {
               SafeArea(
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
+                    constraints: BoxConstraints(maxWidth: 460.w),
                     child: Column(
                       children: [
                         _buildTopBar(s),
                         Expanded(
                           child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(10, 6, 10, 14),
+                            padding: EdgeInsets.fromLTRB(10.w, 6.h, 10.w, 14.h),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 if (s.isGameOver) ...[
                                   _buildGameOverCard(s),
-                                  const SizedBox(height: 10),
+                                  SizedBox(height: 10.h),
                                 ] else if (s.chain != null) ...[
                                   ChainPanel(
                                     state: s,
                                     onActivateTrap: _controller.chainActivateTrap,
                                     onPass: _controller.chainPass,
                                   ),
-                                  const SizedBox(height: 10),
+                                  SizedBox(height: 10.h),
                                 ] else ...[
-                                  if (_controller.stage > 0) ...[
+                                  if (_controller.stageMeta.tipBody.isNotEmpty) ...[
                                     _buildOnboardingBanner(),
-                                    const SizedBox(height: 8),
+                                    SizedBox(height: 8.h),
                                   ],
                                   _buildEnemyBar(s),
-                                  const SizedBox(height: 8),
+                                  SizedBox(height: 8.h),
                                   _buildEnemyLanes(s),
-                                  const SizedBox(height: 8),
+                                  SizedBox(height: 8.h),
                                   _buildCenterDivider(s),
-                                  const SizedBox(height: 8),
+                                  SizedBox(height: 8.h),
                                   _buildPlayerLanes(s),
                                   if (s.config.allowTraps) ...[
-                                    const SizedBox(height: 8),
+                                    SizedBox(height: 8.h),
                                     _buildPlayerTrapRow(s),
                                   ],
-                                  const SizedBox(height: 10),
+                                  SizedBox(height: 10.h),
                                   _buildPlayerControlBar(s),
-                                  const SizedBox(height: 10),
+                                  SizedBox(height: 10.h),
                                   _buildHandTray(s),
                                   if (_controller.statusMessage != null) ...[
-                                    const SizedBox(height: 8),
+                                    SizedBox(height: 8.h),
                                     Text(
                                       '⚠️ ${_controller.statusMessage!}',
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 12,
+                                      style: TextStyle(
+                                        fontSize: 12.sp,
                                         fontWeight: FontWeight.w700,
                                         color: AlchemyTheme.alchemyGold,
                                       ),
                                     ),
                                   ],
                                 ],
-                                const SizedBox(height: 10),
+                                SizedBox(height: 10.h),
                                 _buildRecentLogs(),
                               ],
                             ),
@@ -152,23 +179,23 @@ class _DuelScreenState extends State<DuelScreen> {
 
   Widget _buildTopBar(MatchState s) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(10, 8, 10, 2),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      margin: EdgeInsets.fromLTRB(10.w, 8.h, 10.w, 2.h),
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
       decoration: BoxDecoration(
         color: AlchemyTheme.stoneCard,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(14.r),
         border: Border.all(color: AlchemyTheme.stoneBorder),
       ),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_rounded, size: 20),
+            icon: Icon(Icons.arrow_back_rounded, size: 20.sp),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            tooltip: 'Lobi',
+            constraints: BoxConstraints(minWidth: 32.w, minHeight: 32.h),
+            tooltip: 'Geri',
           ),
-          const SizedBox(width: 4),
+          SizedBox(width: 4.w),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,53 +203,55 @@ class _DuelScreenState extends State<DuelScreen> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 7.w,
+                        vertical: 2.h,
                       ),
                       decoration: BoxDecoration(
                         color: AlchemyTheme.alchemyGold,
-                        borderRadius: BorderRadius.circular(99),
+                        borderRadius: BorderRadius.circular(99.r),
                       ),
                       child: Text(
                         _controller.stageMeta.badge,
-                        style: const TextStyle(
-                          fontSize: 10.5,
+                        style: TextStyle(
+                          fontSize: 10.sp,
                           fontWeight: FontWeight.w900,
                           color: Colors.black,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    SizedBox(width: 6.w),
                     Text(
                       'Tur ${s.turn}',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: 12.sp,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2.h),
                 Text(
                   s.activeSide == PlayerSide.player
                       ? 'Senin Sıran • ⚡ ${s.apRemaining}/${s.config.apPerTurn} Hamle'
                       : '🧙‍♂️ Rakip Oynuyor...',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: 11.sp,
                     color: AlchemyTheme.mutedAsh,
                   ),
                 ),
               ],
             ),
           ),
-          _TopMiniBtn(
-            label: _controller.difficultyLabel,
-            onTap: _controller.cycleDifficulty,
-          ),
-          const SizedBox(width: 6),
+          if (!_controller.isTournamentMatch) ...[
+            _TopMiniBtn(
+              label: _controller.difficultyLabel,
+              onTap: _controller.cycleDifficulty,
+            ),
+            SizedBox(width: 6.w),
+          ],
           _TopMiniBtn(
             label: '📖',
             onTap: () {
@@ -243,10 +272,10 @@ class _DuelScreenState extends State<DuelScreen> {
   Widget _buildOnboardingBanner() {
     final meta = _controller.stageMeta;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
       decoration: BoxDecoration(
         color: AlchemyTheme.alchemyGold.withAlpha(24),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(12.r),
         border: Border.all(color: AlchemyTheme.alchemyGold.withAlpha(140)),
       ),
       child: Row(
@@ -257,34 +286,36 @@ class _DuelScreenState extends State<DuelScreen> {
               children: [
                 Text(
                   meta.tipTitle,
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: 12.sp,
                     fontWeight: FontWeight.w900,
                     color: AlchemyTheme.alchemyGold,
                   ),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2.h),
                 Text(
                   meta.tipBody,
-                  style: const TextStyle(fontSize: 11.5),
+                  style: TextStyle(fontSize: 11.sp),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          TextButton(
-            onPressed: () => _controller.startStage(0),
-            style: TextButton.styleFrom(
-              foregroundColor: AlchemyTheme.alchemyGold,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          if (!_controller.isTournamentMatch && _controller.stage > 0) ...[
+            SizedBox(width: 8.w),
+            TextButton(
+              onPressed: () => _controller.startStage(0),
+              style: TextButton.styleFrom(
+                foregroundColor: AlchemyTheme.alchemyGold,
+                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                'Serbest →',
+                style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.w800),
+              ),
             ),
-            child: const Text(
-              'Serbest →',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -293,16 +324,16 @@ class _DuelScreenState extends State<DuelScreen> {
   Widget _buildEnemyBar(MatchState s) {
     return Container(
       key: _anchors.keyFor('enemy-lp'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
       decoration: BoxDecoration(
         color: AlchemyTheme.stoneCard,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(12.r),
         border: Border.all(color: AlchemyTheme.stoneBorder),
       ),
       child: Row(
         children: [
-          const Text('🧙‍♂️', style: TextStyle(fontSize: 18)),
-          const SizedBox(width: 8),
+          Text('🧙‍♂️', style: TextStyle(fontSize: 18.sp)),
+          SizedBox(width: 8.w),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,15 +342,15 @@ class _DuelScreenState extends State<DuelScreen> {
                   _controller.stageMeta.enemyName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: 12.5.sp,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
                   'El: ${s.enemy.hand.length} • Tuzak: ${s.enemy.trapCount}',
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: 11.sp,
                     color: AlchemyTheme.mutedAsh,
                   ),
                 ),
@@ -327,18 +358,18 @@ class _DuelScreenState extends State<DuelScreen> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
             decoration: BoxDecoration(
               color: AlchemyTheme.emberRed.withAlpha(40),
-              borderRadius: BorderRadius.circular(99),
+              borderRadius: BorderRadius.circular(99.r),
               border: Border.all(color: AlchemyTheme.emberRed),
             ),
             child: Text(
               '❤️ ${s.enemy.lp}/${s.enemy.maxLp}',
-              style: const TextStyle(
-                fontSize: 12.5,
+              style: TextStyle(
+                fontSize: 12.sp,
                 fontWeight: FontWeight.w900,
-                color: Color(0xFFFCA5A5),
+                color: const Color(0xFFFCA5A5),
               ),
             ),
           ),
@@ -376,7 +407,7 @@ class _DuelScreenState extends State<DuelScreen> {
 
                 return SizedBox(
                   key: _anchors.keyFor('enemy-unit-$lane'),
-                  height: 98,
+                  height: 94.h,
                   child: unit != null
                       ? BoardUnitCard(
                           unit: unit,
@@ -393,19 +424,19 @@ class _DuelScreenState extends State<DuelScreen> {
                               color: highlight
                                   ? AlchemyTheme.emberRed.withAlpha(45)
                                   : AlchemyTheme.stoneCard.withAlpha(110),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(12.r),
                               border: Border.all(
                                 color: highlight
                                     ? AlchemyTheme.emberRed
                                     : AlchemyTheme.stoneBorder,
-                                width: highlight ? 2 : 1,
+                                width: highlight ? 2.r : 1.r,
                               ),
                             ),
                             child: Center(
                               child: Text(
                                 highlight ? '💥 LP VUR!' : 'Şerit ${lane + 1}',
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 11.sp,
                                   fontWeight: FontWeight.w800,
                                   color: highlight
                                       ? const Color(0xFFFCA5A5)
@@ -419,7 +450,7 @@ class _DuelScreenState extends State<DuelScreen> {
               },
             ),
           ),
-          if (lane < 2) const SizedBox(width: 8),
+          if (lane < 2) SizedBox(width: 8.w),
         ],
       ],
     );
@@ -437,14 +468,14 @@ class _DuelScreenState extends State<DuelScreen> {
         Flexible(
           flex: 6,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsets.symmetric(horizontal: 8.w),
             child: Text(
               hint,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 10.5,
+              style: TextStyle(
+                fontSize: 10.sp,
                 fontWeight: FontWeight.w700,
                 color: AlchemyTheme.mutedAsh,
               ),
@@ -516,7 +547,7 @@ class _DuelScreenState extends State<DuelScreen> {
 
                 final slotChild = SizedBox(
                   key: _anchors.keyFor('player-unit-$lane'),
-                  height: 102,
+                  height: 98.h,
                   child: unit != null
                       ? BoardUnitCard(
                           unit: unit,
@@ -533,19 +564,19 @@ class _DuelScreenState extends State<DuelScreen> {
                               color: highlight
                                   ? AlchemyTheme.venomEmerald.withAlpha(35)
                                   : AlchemyTheme.stoneCard.withAlpha(110),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(12.r),
                               border: Border.all(
                                 color: highlight
                                     ? AlchemyTheme.venomEmerald
                                     : AlchemyTheme.stoneBorder,
-                                width: highlight ? 2 : 1,
+                                width: highlight ? 2.r : 1.r,
                               ),
                             ),
                             child: Center(
                               child: Text(
                                 highlight ? '+ İndir' : 'Şerit ${lane + 1}',
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 11.sp,
                                   fontWeight: FontWeight.w800,
                                   color: highlight
                                       ? AlchemyTheme.venomEmerald
@@ -566,8 +597,8 @@ class _DuelScreenState extends State<DuelScreen> {
                   feedback: Material(
                     color: Colors.transparent,
                     child: SizedBox(
-                      width: 96,
-                      height: 98,
+                      width: 96.w,
+                      height: 94.h,
                       child: BoardUnitCard(
                         unit: unit,
                         isPlayer: true,
@@ -584,7 +615,7 @@ class _DuelScreenState extends State<DuelScreen> {
               },
             ),
           ),
-          if (lane < 2) const SizedBox(width: 8),
+          if (lane < 2) SizedBox(width: 8.w),
         ],
       ],
     );
@@ -619,9 +650,9 @@ class _DuelScreenState extends State<DuelScreen> {
                   key: _anchors.keyFor('player-trap-$slot'),
                   onTap: () => _controller.onTapPlayerTrap(slot),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 10.w,
+                      vertical: 8.h,
                     ),
                     decoration: BoxDecoration(
                       color: trap != null
@@ -629,12 +660,12 @@ class _DuelScreenState extends State<DuelScreen> {
                           : (highlight
                                 ? AlchemyTheme.mysticPurple.withAlpha(30)
                                 : AlchemyTheme.stoneCard.withAlpha(110)),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(10.r),
                       border: Border.all(
                         color: trap != null || highlight
                             ? AlchemyTheme.mysticPurple
                             : AlchemyTheme.stoneBorder,
-                        width: highlight ? 1.8 : 1,
+                        width: highlight ? 1.8.r : 1.r,
                       ),
                     ),
                     child: Row(
@@ -642,9 +673,9 @@ class _DuelScreenState extends State<DuelScreen> {
                       children: [
                         Text(
                           def != null ? def.icon : '🃏',
-                          style: const TextStyle(fontSize: 14),
+                          style: TextStyle(fontSize: 14.sp),
                         ),
-                        const SizedBox(width: 6),
+                        SizedBox(width: 6.w),
                         Flexible(
                           child: Text(
                             def != null
@@ -653,7 +684,7 @@ class _DuelScreenState extends State<DuelScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 11.sp,
                               fontWeight: FontWeight.w800,
                               color: def != null || highlight
                                   ? const Color(0xFFE9D5FF)
@@ -668,7 +699,7 @@ class _DuelScreenState extends State<DuelScreen> {
               },
             ),
           ),
-          if (slot == 0) const SizedBox(width: 8),
+          if (slot == 0) SizedBox(width: 8.w),
         ],
       ],
     );
@@ -677,50 +708,64 @@ class _DuelScreenState extends State<DuelScreen> {
   Widget _buildPlayerControlBar(MatchState s) {
     return Container(
       key: _anchors.keyFor('player-lp'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
       decoration: BoxDecoration(
         color: AlchemyTheme.stoneCard,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(12.r),
         border: Border.all(color: AlchemyTheme.stoneBorder),
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AlchemyTheme.venomEmerald.withAlpha(35),
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: AlchemyTheme.venomEmerald),
-            ),
-            child: Text(
-              '❤️ ${s.player.lp}/${s.player.maxLp}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF6EE7B7),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 9.w,
+                      vertical: 4.h,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AlchemyTheme.venomEmerald.withAlpha(35),
+                      borderRadius: BorderRadius.circular(99.r),
+                      border: Border.all(color: AlchemyTheme.venomEmerald),
+                    ),
+                    child: Text(
+                      '❤️ ${s.player.lp}/${s.player.maxLp}',
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF6EE7B7),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 8.w),
+                  Text(
+                    '⚡ ${s.apRemaining}/${s.config.apPerTurn}',
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w900,
+                      color: AlchemyTheme.alchemyGold,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          Text(
-            '⚡ ${s.apRemaining}/${s.config.apPerTurn}',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-              color: AlchemyTheme.alchemyGold,
-            ),
-          ),
-          const Spacer(),
+          SizedBox(width: 8.w),
           FilledButton(
             onPressed: _controller.canPlayerAct ? _controller.endTurn : null,
             style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text(
+            child: Text(
               'Turu Bitir ⏭️',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.w900),
             ),
           ),
         ],
@@ -730,12 +775,12 @@ class _DuelScreenState extends State<DuelScreen> {
 
   Widget _buildHandTray(MatchState s) {
     if (s.player.hand.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: 16.h),
         child: Text(
           'Elinde kart kalmadı — Turu bitirip yeni kart çek.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: AlchemyTheme.mutedAsh),
+          style: TextStyle(fontSize: 12.sp, color: AlchemyTheme.mutedAsh),
         ),
       );
     }
@@ -774,7 +819,7 @@ class _DuelScreenState extends State<DuelScreen> {
                 );
               },
             ),
-            if (i < s.player.hand.length - 1) const SizedBox(width: 8),
+            if (i < s.player.hand.length - 1) SizedBox(width: 8.w),
           ],
         ],
       ),
@@ -787,49 +832,59 @@ class _DuelScreenState extends State<DuelScreen> {
     final nextStage = (won && st >= 1 && st < 3) ? st + 1 : 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20.r),
       decoration: BoxDecoration(
         color: AlchemyTheme.stoneCard,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(18.r),
         border: Border.all(
           color: won ? AlchemyTheme.alchemyGold : AlchemyTheme.emberRed,
-          width: 2,
+          width: 2.r,
         ),
       ),
       child: Column(
         children: [
-          Text(won ? '🏆' : '💥', style: const TextStyle(fontSize: 42)),
-          const SizedBox(height: 8),
+          Text(won ? '🏆' : '💥', style: TextStyle(fontSize: 40.sp)),
+          SizedBox(height: 8.h),
           Text(
             won
-                ? (st > 0 ? 'MAÇ $st/3 TAMAMLANDI!' : 'ZAFER! RAKİBİ YENDİN!')
+                ? (_controller.isTournamentMatch
+                      ? 'TUR KAZANILDI!'
+                      : (st > 0 ? 'MAÇ $st/3 TAMAMLANDI!' : 'ZAFER! RAKİBİ YENDİN!'))
                 : 'YENİLDİN!',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+            style: TextStyle(fontSize: 19.sp, fontWeight: FontWeight.w900),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6.h),
           Text(
             won
                 ? 'Tur ${s.turn} • Kalan Can: ${s.player.lp} LP • Keşfedilen Füzyon: ${_controller.discoveredFusions.length}/21'
                 : 'Boş şeritleri koruyup doğru anda füzyon ve tuzakla rövanş al!',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: AlchemyTheme.mutedAsh),
+            style: TextStyle(fontSize: 12.5.sp, color: AlchemyTheme.mutedAsh),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16.h),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: () => _controller.startStage(won ? nextStage : st),
+              onPressed: () {
+                if (_controller.isTournamentMatch) {
+                  Navigator.of(context).pop(s.winner ?? MatchWinner.enemy);
+                } else {
+                  _controller.startStage(won ? nextStage : st);
+                }
+              },
               child: Text(
-                won
-                    ? (st == 1
-                          ? 'Maç 2/3: Canlı Füzyon Aç ✨'
-                          : (st == 2
-                                ? 'Maç 3/3: Tuzaklar Aç 🃏'
-                                : (st == 3
-                                      ? 'Serbest Düelloya Geç ⚔️'
-                                      : 'Yeni Düello ⚔️')))
-                    : 'Tekrar Dene 🔄',
+                _controller.isTournamentMatch
+                    ? (won ? 'Ödülünü Al & Devam Et 🏆' : 'Turnuvaya Dön')
+                    : (won
+                          ? (st == 1
+                                ? 'Maç 2/3: Canlı Füzyon Aç ✨'
+                                : (st == 2
+                                      ? 'Maç 3/3: Tuzaklar Aç 🃏'
+                                      : (st == 3
+                                            ? 'Serbest Düelloya Geç ⚔️'
+                                            : 'Yeni Düello ⚔️')))
+                          : 'Tekrar Dene 🔄'),
               ),
             ),
           ),
@@ -840,31 +895,31 @@ class _DuelScreenState extends State<DuelScreen> {
 
   Widget _buildRecentLogs() {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: EdgeInsets.all(10.r),
       decoration: BoxDecoration(
         color: AlchemyTheme.stoneCard.withAlpha(150),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(12.r),
         border: Border.all(color: AlchemyTheme.stoneBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'SON HAMLELER',
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 10.sp,
               fontWeight: FontWeight.w800,
               color: AlchemyTheme.mutedAsh,
               letterSpacing: 0.8,
             ),
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4.h),
           for (final log in _controller.logs)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 1.5),
+              padding: EdgeInsets.symmetric(vertical: 1.5.h),
               child: Text(
                 log,
-                style: const TextStyle(fontSize: 11.5),
+                style: TextStyle(fontSize: 11.sp),
               ),
             ),
         ],
@@ -883,17 +938,17 @@ class _TopMiniBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(8.r),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 6.h),
         decoration: BoxDecoration(
           color: AlchemyTheme.obsidianBg,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(8.r),
           border: Border.all(color: AlchemyTheme.stoneBorder),
         ),
         child: Text(
           label,
-          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.w800),
         ),
       ),
     );

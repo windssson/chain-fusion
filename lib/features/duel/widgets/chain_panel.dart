@@ -1,3 +1,4 @@
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/alchemy_theme.dart';
@@ -6,10 +7,7 @@ import '../../../core/engine/match_engine.dart';
 import '../../../core/engine/models/element_type.dart';
 import '../../../core/engine/models/match_models.dart';
 
-/// Streamlined, zero-text-wall Visual VS Chain Panel:
-/// 1) 1-line VS bar (Attacker -> Target / LP)
-/// 2) Opened traps ONLY (compact 1-line strips)
-/// 3) Short AÇ / Pas Geç controls
+/// Streamlined, zero-text-wall Visual VS Chain Panel scaled with ScreenUtil.
 class ChainPanel extends StatelessWidget {
   const ChainPanel({
     super.key,
@@ -38,34 +36,33 @@ class ChainPanel extends StatelessWidget {
         : const <int>[];
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(14.r),
       decoration: BoxDecoration(
         color: AlchemyTheme.stoneCard,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AlchemyTheme.alchemyGold, width: 2),
+        borderRadius: BorderRadius.circular(18.r),
+        border: Border.all(color: AlchemyTheme.alchemyGold, width: 2.r),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header
           Row(
             children: [
-              const Text(
+              Text(
                 '⚔️ ÇARPIŞMA',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w900),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8.w),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
                 decoration: BoxDecoration(
                   color: AlchemyTheme.obsidianBg,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(8.r),
                 ),
                 child: Text(
                   'Şerit ${chain.lane + 1}',
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: 11.sp,
                     fontWeight: FontWeight.w700,
                     color: AlchemyTheme.mutedAsh,
                   ),
@@ -73,20 +70,17 @@ class ChainPanel extends StatelessWidget {
               ),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
                 decoration: BoxDecoration(
                   color: isPlayerTurn
                       ? AlchemyTheme.alchemyGold
                       : AlchemyTheme.mysticPurple,
-                  borderRadius: BorderRadius.circular(99),
+                  borderRadius: BorderRadius.circular(99.r),
                 ),
                 child: Text(
                   isPlayerTurn ? 'SENİN KARARIN' : 'RAKİP DÜŞÜNÜYOR',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 10.5.sp,
                     fontWeight: FontWeight.w900,
                     color: isPlayerTurn ? Colors.black : Colors.white,
                   ),
@@ -94,14 +88,14 @@ class ChainPanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12.h),
 
           // 1-Line Visual VS Bar
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.all(10.r),
             decoration: BoxDecoration(
               color: AlchemyTheme.obsidianBg,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(12.r),
               border: Border.all(color: AlchemyTheme.stoneBorder),
             ),
             child: Row(
@@ -116,12 +110,12 @@ class ChainPanel extends StatelessWidget {
                     alignEnd: false,
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6.w),
                   child: Text(
                     '➔',
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 15.sp,
                       fontWeight: FontWeight.w900,
                       color: AlchemyTheme.alchemyGold,
                     ),
@@ -151,32 +145,31 @@ class ChainPanel extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10.h),
 
-          // Opened Traps ONLY
           if (traps.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: EdgeInsets.symmetric(vertical: 6.h),
               child: Text(
                 isPlayerTurn
                     ? '🃏 Gizli tuzağını açabilir veya pas geçebilirsin.'
                     : '🧙‍♂️ Rakip gizli tuzağını açıp açmamaya karar veriyor...',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12.5,
+                style: TextStyle(
+                  fontSize: 12.sp,
                   color: AlchemyTheme.mutedAsh,
                 ),
               ),
             )
           else ...[
             if (traps.length >= 2)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
+              Padding(
+                padding: EdgeInsets.only(bottom: 6.h),
                 child: Text(
                   '⬆️ Son açılan tuzak önce çalışır',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 11.sp,
                     fontWeight: FontWeight.w700,
                     color: AlchemyTheme.mutedAsh,
                   ),
@@ -187,22 +180,21 @@ class ChainPanel extends StatelessWidget {
                 link: traps[i],
                 prevLink: chain.links[i],
               ),
-              if (i < traps.length - 1) const SizedBox(height: 6),
+              if (i < traps.length - 1) SizedBox(height: 6.h),
             ],
           ],
 
-          const SizedBox(height: 12),
+          SizedBox(height: 12.h),
           const Divider(height: 1, color: AlchemyTheme.stoneBorder),
-          const SizedBox(height: 10),
+          SizedBox(height: 10.h),
 
-          // Crisp Controls
           if (!isPlayerTurn)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 6.h),
               child: Text(
                 '🧙‍♂️ Rakip hamlesini seçiyor...',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: AlchemyTheme.mutedAsh),
+                style: TextStyle(fontSize: 12.sp, color: AlchemyTheme.mutedAsh),
               ),
             )
           else ...[
@@ -212,21 +204,21 @@ class ChainPanel extends StatelessWidget {
                 topLink: chain.links.last,
                 onPressed: () => onActivateTrap(slot),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8.h),
             ],
             OutlinedButton(
               onPressed: onPass,
               style: OutlinedButton.styleFrom(
                 foregroundColor: AlchemyTheme.parchmentText,
                 side: const BorderSide(color: AlchemyTheme.stoneBorder),
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: EdgeInsets.symmetric(vertical: 12.h),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(12.r),
                 ),
               ),
-              child: const Text(
+              child: Text(
                 'Pas Geç',
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -271,10 +263,10 @@ class _VsPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = isPlayer ? AlchemyTheme.venomEmerald : AlchemyTheme.emberRed;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 6.h),
       decoration: BoxDecoration(
         color: tint.withAlpha(25),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(8.r),
         border: Border.all(color: tint.withAlpha(130)),
       ),
       child: Row(
@@ -282,22 +274,22 @@ class _VsPill extends StatelessWidget {
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
         children: [
-          Text(icon, style: const TextStyle(fontSize: 15)),
-          const SizedBox(width: 4),
+          Text(icon, style: TextStyle(fontSize: 14.sp)),
+          SizedBox(width: 4.w),
           Flexible(
             child: Text(
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.w800),
             ),
           ),
           if (stat.isNotEmpty) ...[
-            const SizedBox(width: 4),
+            SizedBox(width: 4.w),
             Text(
               stat,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 11.sp,
                 fontWeight: FontWeight.w900,
                 color: statColor,
               ),
@@ -322,11 +314,11 @@ class _TrapLinkRow extends StatelessWidget {
     final tint = isPlayer ? AlchemyTheme.venomEmerald : AlchemyTheme.emberRed;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
       decoration: BoxDecoration(
         color: tint.withAlpha(25),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: tint.withAlpha(150), width: 1.5),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: tint.withAlpha(150), width: 1.5.r),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,41 +326,41 @@ class _TrapLinkRow extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
                 decoration: BoxDecoration(
                   color: tint,
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: BorderRadius.circular(5.r),
                 ),
                 child: Text(
                   isPlayer ? 'SEN' : 'RAKİP',
-                  style: const TextStyle(
-                    fontSize: 10,
+                  style: TextStyle(
+                    fontSize: 10.sp,
                     fontWeight: FontWeight.w900,
                     color: Colors.white,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              Text(el.icon, style: const TextStyle(fontSize: 15)),
-              const SizedBox(width: 4),
+              SizedBox(width: 6.w),
+              Text(el.icon, style: TextStyle(fontSize: 14.sp)),
+              SizedBox(width: 4.w),
               Expanded(
                 child: Text(
                   el.trapName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: 12.5.sp,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 3),
+          SizedBox(height: 3.h),
           Text(
             _shortTrapSummary(el.type, prevLink),
-            style: const TextStyle(
-              fontSize: 11.5,
+            style: TextStyle(
+              fontSize: 11.5.sp,
               color: AlchemyTheme.mutedAsh,
             ),
           ),
@@ -394,13 +386,13 @@ class _TrapActionButton extends StatelessWidget {
     final def = ElementsCatalog.of(element);
     return InkWell(
       onTap: onPressed,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(12.r),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         decoration: BoxDecoration(
           color: AlchemyTheme.mysticPurple.withAlpha(45),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AlchemyTheme.mysticPurple, width: 1.6),
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(color: AlchemyTheme.mysticPurple, width: 1.6.r),
         ),
         child: Row(
           children: [
@@ -410,33 +402,33 @@ class _TrapActionButton extends StatelessWidget {
                 children: [
                   Text(
                     '${def.icon} ${def.trapName}',
-                    style: const TextStyle(
-                      fontSize: 13.5,
+                    style: TextStyle(
+                      fontSize: 13.sp,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2.h),
                   Text(
                     _shortTrapSummary(element, topLink),
-                    style: const TextStyle(
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      fontSize: 11.sp,
                       color: AlchemyTheme.mutedAsh,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8.w),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
               decoration: BoxDecoration(
                 color: AlchemyTheme.alchemyGold,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(8.r),
               ),
-              child: const Text(
+              child: Text(
                 'AÇ',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 12.sp,
                   fontWeight: FontWeight.w900,
                   color: Colors.black,
                 ),

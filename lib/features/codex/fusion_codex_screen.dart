@@ -1,3 +1,4 @@
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/alchemy_theme.dart';
@@ -22,16 +23,16 @@ class FusionCodexScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           '📖 Füzyon Kodeksi (${discoveredFusions.length}/${entries.length})',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w900),
         ),
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+          constraints: BoxConstraints(maxWidth: 480.w),
           child: ListView.separated(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(12.r),
             itemCount: entries.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => SizedBox(height: 8.h),
             itemBuilder: (context, index) {
               final entry = entries[index];
               final f = entry.value;
@@ -41,10 +42,10 @@ class FusionCodexScreen extends StatelessWidget {
               final seen = discoveredFusions.contains(entry.key);
 
               return Container(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.all(12.r),
                 decoration: BoxDecoration(
                   color: AlchemyTheme.stoneCard,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(14.r),
                   border: Border.all(
                     color: seen
                         ? AlchemyTheme.alchemyGold.withAlpha(180)
@@ -53,26 +54,31 @@ class FusionCodexScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Text(f.icon, style: const TextStyle(fontSize: 26)),
-                    const SizedBox(width: 10),
+                    Text(f.icon, style: TextStyle(fontSize: 25.sp)),
+                    SizedBox(width: 10.w),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Text(
-                                '${elA.icon}+${elB.icon} → ${f.name}',
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w900,
+                              Flexible(
+                                child: Text(
+                                  '${elA.icon}+${elB.icon} → ${f.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.sp,
+                                    fontWeight: FontWeight.w900,
+                                  ),
                                 ),
                               ),
                               if (seen) ...[
-                                const SizedBox(width: 6),
-                                const Text(
+                                SizedBox(width: 6.w),
+                                Text(
                                   '✓',
                                   style: TextStyle(
+                                    fontSize: 13.sp,
                                     color: AlchemyTheme.venomEmerald,
                                     fontWeight: FontWeight.w900,
                                   ),
@@ -80,32 +86,32 @@ class FusionCodexScreen extends StatelessWidget {
                               ],
                             ],
                           ),
-                          const SizedBox(height: 3),
+                          SizedBox(height: 3.h),
                           Text(
                             f.desc,
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: 11.5.sp,
                               color: AlchemyTheme.mutedAsh,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8.w),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 8.w,
+                        vertical: 4.h,
                       ),
                       decoration: BoxDecoration(
                         color: AlchemyTheme.obsidianBg,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(8.r),
                         border: Border.all(color: AlchemyTheme.stoneBorder),
                       ),
                       child: Text(
                         '${f.atk}/${f.hp}',
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: 12.sp,
                           fontWeight: FontWeight.w900,
                           color: AlchemyTheme.alchemyGold,
                         ),

@@ -11,6 +11,7 @@ import '../../core/engine/events/match_event.dart';
 import '../../core/engine/match_engine.dart';
 import '../../core/engine/models/element_type.dart';
 import '../../core/engine/models/match_models.dart';
+import '../../core/engine/modifiers/rule_modifier.dart';
 import '../../vfx/arena_vfx_game.dart';
 import '../../vfx/slot_anchor_registry.dart';
 
@@ -40,8 +41,8 @@ class StageMeta {
   final MatchConfig config;
 }
 
-/// Manages Duel state transitions, 3-Mini-Match onboarding, paced AI turns,
-/// discovered fusions, and dispatches MatchEvents to Flame `ArenaVfxGame`.
+/// Manages Duel state transitions, 3-Mini-Match onboarding, custom decks,
+/// Roguelike Tournament RuleModifiers, paced AI turns, and Flame VFX dispatch.
 class DuelController extends ChangeNotifier {
   DuelController({
     int initialStage = 1,
@@ -51,6 +52,14 @@ class DuelController extends ChangeNotifier {
     this.aiStepDelay = const Duration(milliseconds: 420),
     int? seed,
     Set<String>? sharedDiscoveredFusions,
+    this.customPlayerDeck,
+    this.customEnemyDeck,
+    this.customConfig,
+    this.customBadge,
+    this.customEnemyName,
+    this.customRuleBanner,
+    this.modifiers = const [],
+    this.onFusionsDiscovered,
   }) : _difficulty = initialDifficulty,
        _rng = Random(seed),
        discoveredFusions = sharedDiscoveredFusions ?? <String>{} {
@@ -62,6 +71,14 @@ class DuelController extends ChangeNotifier {
   final Duration aiStepDelay;
   final Random _rng;
   final Set<String> discoveredFusions;
+  final List<ElementType>? customPlayerDeck;
+  final List<ElementType>? customEnemyDeck;
+  final MatchConfig? customConfig;
+  final String? customBadge;
+  final String? customEnemyName;
+  final String? customRuleBanner;
+  final List<RuleModifier> modifiers;
+  final void Function(Set<String> fusions)? onFusionsDiscovered;
 
   static const Map<int, StageMeta> stages = {
     1: StageMeta(
@@ -118,6 +135,7 @@ class DuelController extends ChangeNotifier {
   bool get aiBusy => _aiBusy;
   String? get statusMessage => _statusMessage;
   List<String> get logs => List.unmodifiable(_logs);
+  bool get isTournamentMatch => customConfig != null;
 
   bool get canPlayerAct =>
       !_aiBusy &&
@@ -132,13 +150,21 @@ class DuelController extends ChangeNotifier {
   };
 
   void startStage(int stageNum) {
-    _stageMeta = stages[stageNum] ?? stages[0]!;
+    final baseMeta = stages[stageNum] ?? stages[0]!;
+    _stageMeta = StageMeta(
+      stage: baseMeta.stage,
+      badge: customBadge ?? baseMeta.badge,
+      enemyName: customEnemyName ?? baseMeta.enemyName,
+      tipTitle: customRuleBanner != null ? 'Turnuva Kuralı' : baseMeta.tipTitle,
+      tipBody: customRuleBanner ?? baseMeta.tipBody,
+      config: customConfig ?? baseMeta.config,
+    );
     _selection = null;
     _aiBusy = false;
     _statusMessage = null;
     _logs.clear();
 
-    if (stageNum == 1) {
+    if (stageNum == 1 && customConfig == null) {
       _state = MatchEngine.createMatch(
         config: _stageMeta.config,
         playerOpeningHand: [
@@ -155,7 +181,7 @@ class DuelController extends ChangeNotifier {
         seed: _rng.nextInt(100000),
       );
       _pushLog('🎓 Maç 1/3: Sadece 3 Şerit! Boş şeritten rakibe vur.');
-    } else if (stageNum == 2) {
+    } else if (stageNum == 2 && customConfig == null) {
       _state = MatchEngine.createMatch(
         config: _stageMeta.config,
         playerOpeningHand: [
@@ -172,7 +198,7 @@ class DuelController extends ChangeNotifier {
         seed: _rng.nextInt(100000),
       );
       _pushLog('🎓 Maç 2/3: Canlı Füzyon açıldı! 2 savaşçıyı birleştir.');
-    } else if (stageNum == 3) {
+    } else if (stageNum == 3 && customConfig == null) {
       _state = MatchEngine.createMatch(
         config: _stageMeta.config,
         playerOpeningHand: [
@@ -190,22 +216,23 @@ class DuelController extends ChangeNotifier {
       );
       _pushLog('🎓 Maç 3/3: Gizli Tuzaklar & 🌑 Gölge İptali açıldı!');
     } else {
-      final fullPool = [
+      final fallbackPool = [
         for (var i = 0; i < 3; i++) ...ElementType.values,
       ];
       _state = MatchEngine.createMatch(
         config: _stageMeta.config,
-        playerDeck: fullPool,
-        enemyDeck: fullPool,
+        playerDeck: customPlayerDeck ?? fallbackPool,
+        enemyDeck: customEnemyDeck ?? fallbackPool,
         seed: _rng.nextInt(100000),
       );
-      _pushLog('⚔️ Serbest Düello ($difficultyLabel) başladı!');
+      _pushLog('⚔️ ${_stageMeta.badge}: ${_stageMeta.enemyName} ($difficultyLabel)');
     }
 
     notifyListeners();
   }
 
   void cycleDifficulty() {
+    if (isTournamentMatch) return;
     const order = [AiDifficulty.easy, AiDifficulty.normal, AiDifficulty.hard];
     _difficulty = order[(order.indexOf(_difficulty) + 1) % order.length];
     _pushLog('AI zorluğu: $difficultyLabel');
@@ -228,7 +255,6 @@ class DuelController extends ChangeNotifier {
     final unit = _state.player.units[lane];
     if (unit == null) return;
 
-    // If another basic unit is already selected and fusion is enabled -> Fuse!
     if (_selection?.kind == SelectionKind.unit && _selection!.index != lane) {
       final src = _state.player.units[_selection!.index];
       if (_state.config.allowFusion &&
@@ -256,31 +282,24 @@ class DuelController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool summon(int handIndex, int lane) {
-    return _dispatchPlayerAction(
-      SummonAction(PlayerSide.player, handIndex: handIndex, lane: lane),
-    );
-  }
+  bool summon(int handIndex, int lane) => _dispatchPlayerAction(
+    SummonAction(PlayerSide.player, handIndex: handIndex, lane: lane),
+  );
 
-  bool setTrap(int handIndex, int trapSlot) {
-    return _dispatchPlayerAction(
-      SetTrapAction(PlayerSide.player, handIndex: handIndex, trapSlot: trapSlot),
-    );
-  }
+  bool setTrap(int handIndex, int trapSlot) => _dispatchPlayerAction(
+    SetTrapAction(PlayerSide.player, handIndex: handIndex, trapSlot: trapSlot),
+  );
 
-  bool fuse(int sourceLane, int targetLane) {
-    return _dispatchPlayerAction(
-      FuseAction(
-        PlayerSide.player,
-        sourceLane: sourceLane,
-        targetLane: targetLane,
-      ),
-    );
-  }
+  bool fuse(int sourceLane, int targetLane) => _dispatchPlayerAction(
+    FuseAction(
+      PlayerSide.player,
+      sourceLane: sourceLane,
+      targetLane: targetLane,
+    ),
+  );
 
-  bool attack(int lane) {
-    return _dispatchPlayerAction(AttackAction(PlayerSide.player, lane: lane));
-  }
+  bool attack(int lane) =>
+      _dispatchPlayerAction(AttackAction(PlayerSide.player, lane: lane));
 
   bool chainActivateTrap(int trapSlot) {
     if (_state.chain?.waitingFor != PlayerSide.player) return false;
@@ -299,7 +318,6 @@ class DuelController extends ChangeNotifier {
     return _applyAndScheduleAi(const EndTurnAction(PlayerSide.player));
   }
 
-  /// Convenience tap handler for player front lane slots.
   void onTapPlayerLane(int lane) {
     if (!canPlayerAct) return;
     final existing = _state.player.units[lane];
@@ -311,12 +329,9 @@ class DuelController extends ChangeNotifier {
       }
       return;
     }
-    if (existing != null) {
-      selectUnit(lane);
-    }
+    if (existing != null) selectUnit(lane);
   }
 
-  /// Convenience tap handler for player back trap slots.
   void onTapPlayerTrap(int trapSlot) {
     if (!canPlayerAct || !_state.config.allowTraps) return;
     if (_selection?.kind == SelectionKind.hand &&
@@ -325,7 +340,6 @@ class DuelController extends ChangeNotifier {
     }
   }
 
-  /// Convenience tap handler for enemy front lane slots (attacks opposite unit!).
   void onTapEnemyLane(int lane) {
     if (!canPlayerAct) return;
     if (_selection?.kind == SelectionKind.unit && _selection!.index == lane) {
@@ -343,7 +357,7 @@ class DuelController extends ChangeNotifier {
   }
 
   bool _applyAndScheduleAi(MatchAction action) {
-    final res = MatchEngine.apply(_state, action);
+    final res = MatchEngine.apply(_state, action, modifiers: modifiers);
     if (!res.isOk) {
       _statusMessage = res.error;
       notifyListeners();
@@ -399,13 +413,12 @@ class DuelController extends ChangeNotifier {
       }
 
       final action = _pickAiAction();
-      final res = MatchEngine.apply(_state, action);
+      final res = MatchEngine.apply(_state, action, modifiers: modifiers);
       if (!res.isOk) {
-        // Safety fallback so AI can never stall
         final fallback = _state.chain != null
             ? const ChainPassAction(PlayerSide.enemy)
             : const EndTurnAction(PlayerSide.enemy);
-        final fbRes = MatchEngine.apply(_state, fallback);
+        final fbRes = MatchEngine.apply(_state, fallback, modifiers: modifiers);
         if (!fbRes.isOk) break;
         _state = fbRes.nextState;
         _processEvents(fbRes.events);
@@ -424,8 +437,7 @@ class DuelController extends ChangeNotifier {
   }
 
   MatchAction _pickAiAction() {
-    // Stage 1 onboarding: friendly 1-action-per-turn apprentice
-    if (stage == 1 && _state.chain == null && _state.apRemaining <= 1) {
+    if (stage == 1 && !isTournamentMatch && _state.chain == null && _state.apRemaining <= 1) {
       final aiUnits = _state.enemy.units;
       if (_state.turn > 1) {
         for (var i = 0; i < 3; i++) {
@@ -437,8 +449,7 @@ class DuelController extends ChangeNotifier {
       return const EndTurnAction(PlayerSide.enemy);
     }
 
-    // Stage 3 Turn 1: fair lesson — place Iron + set Fire trap (3 dmg)
-    if (stage == 3 && _state.turn == 1 && _state.chain == null) {
+    if (stage == 3 && !isTournamentMatch && _state.turn == 1 && _state.chain == null) {
       if (_state.apRemaining == 2) {
         final ironIdx = _state.enemy.hand.indexOf(ElementType.iron);
         final emptyLane = [2, 1, 0].firstWhere(
@@ -465,7 +476,9 @@ class DuelController extends ChangeNotifier {
       }
     }
 
-    final effDiff = stage > 0 ? AiDifficulty.easy : _difficulty;
+    final effDiff = (stage > 0 && !isTournamentMatch)
+        ? AiDifficulty.easy
+        : _difficulty;
     return DuelAi.nextAction(
       _state,
       side: PlayerSide.enemy,
@@ -475,11 +488,14 @@ class DuelController extends ChangeNotifier {
   }
 
   void _processEvents(List<MatchEvent> events) {
+    final newlyDiscovered = <String>{};
     for (final ev in events) {
       switch (ev) {
         case FusionCompletedEvent():
           if (ev.fusion.fusionKey != null) {
-            discoveredFusions.add(ev.fusion.fusionKey!);
+            if (discoveredFusions.add(ev.fusion.fusionKey!)) {
+              newlyDiscovered.add(ev.fusion.fusionKey!);
+            }
           }
           _pushLog(
             '✨ ${ev.side == PlayerSide.player ? 'Sen' : 'Rakip'} Füzyon: ${ev.fusion.icon} ${ev.fusion.name} (${ev.fusion.atk}/${ev.fusion.hp})',
@@ -543,7 +559,7 @@ class DuelController extends ChangeNotifier {
           _pushLog('💥 ${el.icon} ${el.trapName} tuzağı kırıldı!');
         case TurnChangedEvent():
           if (ev.activeSide == PlayerSide.player) {
-            _pushLog('🔔 Tur ${ev.turn} • Senin sıran (2 Hamle)');
+            _pushLog('🔔 Tur ${ev.turn} • Senin sıran (${_state.apRemaining} Hamle)');
           }
         case MatchEndedEvent():
           _pushLog(
@@ -554,6 +570,9 @@ class DuelController extends ChangeNotifier {
         case CardDrawnEvent() || AttackDeclaredEvent() || ChainLinkNegatedEvent():
           break;
       }
+    }
+    if (newlyDiscovered.isNotEmpty) {
+      onFusionsDiscovered?.call(newlyDiscovered);
     }
   }
 
