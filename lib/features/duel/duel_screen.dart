@@ -1,7 +1,9 @@
 import 'package:flame/game.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router/app_router.dart';
 import '../../app/theme/alchemy_theme.dart';
 import '../../core/data/elements_catalog.dart';
 import '../../core/engine/models/element_type.dart';
@@ -9,13 +11,12 @@ import '../../core/engine/models/match_models.dart';
 import '../../core/engine/modifiers/rule_modifier.dart';
 import '../../vfx/arena_vfx_game.dart';
 import '../../vfx/slot_anchor_registry.dart';
-import '../codex/fusion_codex_screen.dart';
 import 'duel_controller.dart';
 import 'widgets/chain_panel.dart';
 import 'widgets/duel_card_widget.dart';
 
 /// Playable vertical Dark Fantasy 3-Lane Duel Arena scaled with `ScreenUtil`.
-/// Powers 3-Mini-Match Onboarding, Free Duel, and 8-Match Roguelike Tournament.
+/// Powers 3-Mini-Match Onboarding, Free Duel, Daily Puzzles, and Tournament.
 class DuelScreen extends StatefulWidget {
   const DuelScreen({
     super.key,
@@ -27,10 +28,12 @@ class DuelScreen extends StatefulWidget {
     this.customPlayerDeck,
     this.customEnemyDeck,
     this.customConfig,
+    this.customInitialState,
     this.customBadge,
     this.customEnemyName,
     this.customRuleBanner,
     this.modifiers = const [],
+    this.returnResultOnFinish = false,
     this.onFusionsDiscovered,
   });
 
@@ -42,10 +45,12 @@ class DuelScreen extends StatefulWidget {
   final List<ElementType>? customPlayerDeck;
   final List<ElementType>? customEnemyDeck;
   final MatchConfig? customConfig;
+  final MatchState? customInitialState;
   final String? customBadge;
   final String? customEnemyName;
   final String? customRuleBanner;
   final List<RuleModifier> modifiers;
+  final bool returnResultOnFinish;
   final void Function(Set<String> fusions)? onFusionsDiscovered;
 
   @override
@@ -73,6 +78,7 @@ class _DuelScreenState extends State<DuelScreen> {
       customPlayerDeck: widget.customPlayerDeck,
       customEnemyDeck: widget.customEnemyDeck,
       customConfig: widget.customConfig,
+      customInitialState: widget.customInitialState,
       customBadge: widget.customBadge,
       customEnemyName: widget.customEnemyName,
       customRuleBanner: widget.customRuleBanner,
@@ -255,12 +261,9 @@ class _DuelScreenState extends State<DuelScreen> {
           _TopMiniBtn(
             label: '📖',
             onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => FusionCodexScreen(
-                    discoveredFusions: _controller.discoveredFusions,
-                  ),
-                ),
+              GoRouter.maybeOf(context)?.push(
+                AppRoutes.codex,
+                extra: _controller.discoveredFusions,
               );
             },
           ),
@@ -867,15 +870,15 @@ class _DuelScreenState extends State<DuelScreen> {
             width: double.infinity,
             child: FilledButton(
               onPressed: () {
-                if (_controller.isTournamentMatch) {
-                  Navigator.of(context).pop(s.winner ?? MatchWinner.enemy);
+                if (widget.returnResultOnFinish || _controller.isTournamentMatch) {
+                  context.pop(s.winner ?? MatchWinner.enemy);
                 } else {
                   _controller.startStage(won ? nextStage : st);
                 }
               },
               child: Text(
-                _controller.isTournamentMatch
-                    ? (won ? 'Ödülünü Al & Devam Et 🏆' : 'Turnuvaya Dön')
+                widget.returnResultOnFinish || _controller.isTournamentMatch
+                    ? (won ? 'Ödülünü Al & Devam Et 🏆' : 'Geri Dön')
                     : (won
                           ? (st == 1
                                 ? 'Maç 2/3: Canlı Füzyon Aç ✨'

@@ -1,14 +1,15 @@
 import 'dart:math';
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router/app_router.dart';
 import '../../app/theme/alchemy_theme.dart';
 import '../../core/data/relics_catalog.dart';
 import '../../core/engine/models/match_models.dart';
 import '../../core/engine/modifiers/rule_modifier.dart';
 import '../../services/progress_service.dart';
-import '../duel/duel_screen.dart';
 
 /// 8-Match Roguelike Tournament ladder with Relic draft rewards and 2 Bosses:
 /// - Round 4 Mid-Boss (`☣️ Veba Efendisi`): unlocks Poison + 16-card deck cap
@@ -42,26 +43,24 @@ class _TournamentScreenState extends State<TournamentScreen> {
       if (encounter.bossModifier != null) encounter.bossModifier!,
     ];
 
-    final winner = await Navigator.of(context).push<MatchWinner>(
-      MaterialPageRoute<MatchWinner>(
-        builder: (_) => DuelScreen(
-          initialStage: 0,
-          initialDifficulty: encounter.difficulty,
-          sharedDiscoveredFusions: Set<String>.from(progress.discoveredFusions),
-          customPlayerDeck: progress.activeDeck,
-          customEnemyDeck: encounter.enemyDeck,
-          customBadge: 'Turnuva ${encounter.round}/8',
-          customEnemyName: '${encounter.icon} ${encounter.enemyName}',
-          customRuleBanner: encounter.specialRuleDesc,
-          customConfig: MatchConfig(
-            playerStartingLp: _playerMaxLp,
-            enemyStartingLp: encounter.enemyLp,
-            allowFusion: true,
-            allowTraps: true,
-          ),
-          modifiers: modifiers,
-          onFusionsDiscovered: widget.progressController.addDiscoveredFusions,
+    final winner = await context.push<MatchWinner>(
+      AppRoutes.duel,
+      extra: DuelRouteArgs(
+        initialStage: 0,
+        initialDifficulty: encounter.difficulty,
+        customPlayerDeck: progress.activeDeck,
+        customEnemyDeck: encounter.enemyDeck,
+        customBadge: 'Turnuva ${encounter.round}/8',
+        customEnemyName: '${encounter.icon} ${encounter.enemyName}',
+        customRuleBanner: encounter.specialRuleDesc,
+        customConfig: MatchConfig(
+          playerStartingLp: _playerMaxLp,
+          enemyStartingLp: encounter.enemyLp,
+          allowFusion: true,
+          allowTraps: true,
         ),
+        modifiers: modifiers,
+        returnResultOnFinish: true,
       ),
     );
 

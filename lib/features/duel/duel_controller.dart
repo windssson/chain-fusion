@@ -55,6 +55,7 @@ class DuelController extends ChangeNotifier {
     this.customPlayerDeck,
     this.customEnemyDeck,
     this.customConfig,
+    this.customInitialState,
     this.customBadge,
     this.customEnemyName,
     this.customRuleBanner,
@@ -74,6 +75,7 @@ class DuelController extends ChangeNotifier {
   final List<ElementType>? customPlayerDeck;
   final List<ElementType>? customEnemyDeck;
   final MatchConfig? customConfig;
+  final MatchState? customInitialState;
   final String? customBadge;
   final String? customEnemyName;
   final String? customRuleBanner;
@@ -135,7 +137,8 @@ class DuelController extends ChangeNotifier {
   bool get aiBusy => _aiBusy;
   String? get statusMessage => _statusMessage;
   List<String> get logs => List.unmodifiable(_logs);
-  bool get isTournamentMatch => customConfig != null;
+  bool get isTournamentMatch =>
+      customConfig != null || customInitialState != null;
 
   bool get canPlayerAct =>
       !_aiBusy &&
@@ -155,14 +158,23 @@ class DuelController extends ChangeNotifier {
       stage: baseMeta.stage,
       badge: customBadge ?? baseMeta.badge,
       enemyName: customEnemyName ?? baseMeta.enemyName,
-      tipTitle: customRuleBanner != null ? 'Turnuva Kuralı' : baseMeta.tipTitle,
+      tipTitle: customRuleBanner != null
+          ? (customInitialState != null ? 'Bulmaca Hedefi' : 'Turnuva Kuralı')
+          : baseMeta.tipTitle,
       tipBody: customRuleBanner ?? baseMeta.tipBody,
-      config: customConfig ?? baseMeta.config,
+      config: customInitialState?.config ?? customConfig ?? baseMeta.config,
     );
     _selection = null;
     _aiBusy = false;
     _statusMessage = null;
     _logs.clear();
+
+    if (customInitialState != null) {
+      _state = customInitialState!;
+      _pushLog('🧩 ${_stageMeta.enemyName}: Tek turda bitir!');
+      notifyListeners();
+      return;
+    }
 
     if (stageNum == 1 && customConfig == null) {
       _state = MatchEngine.createMatch(
