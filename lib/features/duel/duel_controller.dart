@@ -11,9 +11,16 @@ import '../../core/engine/events/match_event.dart';
 import '../../core/engine/match_engine.dart';
 import '../../core/engine/models/element_type.dart';
 import '../../core/engine/models/match_models.dart';
+import '../../core/engine/models/player_stats.dart';
 import '../../core/engine/modifiers/rule_modifier.dart';
 import '../../vfx/arena_vfx_game.dart';
 import '../../vfx/slot_anchor_registry.dart';
+
+typedef MatchRecordedCallback = void Function(
+  MatchRecord record, {
+  Map<String, int> fusionCounts,
+  int directDamageDealt,
+});
 
 enum SelectionKind { hand, unit }
 
@@ -42,7 +49,7 @@ class StageMeta {
 }
 
 /// Manages Duel state transitions, 3-Mini-Match onboarding, custom decks,
-/// Roguelike Tournament RuleModifiers, paced AI turns, and Flame VFX dispatch.
+/// Roguelike Tournament RuleModifiers, paced AI turns, telemetry, and Flame VFX.
 class DuelController extends ChangeNotifier {
   DuelController({
     int initialStage = 1,
@@ -60,7 +67,9 @@ class DuelController extends ChangeNotifier {
     this.customEnemyName,
     this.customRuleBanner,
     this.modifiers = const [],
+    this.matchMode,
     this.onFusionsDiscovered,
+    this.onMatchRecorded,
   }) : _difficulty = initialDifficulty,
        _rng = Random(seed),
        discoveredFusions = sharedDiscoveredFusions ?? <String>{} {
@@ -80,7 +89,9 @@ class DuelController extends ChangeNotifier {
   final String? customEnemyName;
   final String? customRuleBanner;
   final List<RuleModifier> modifiers;
+  final MatchMode? matchMode;
   final void Function(Set<String> fusions)? onFusionsDiscovered;
+  final MatchRecordedCallback? onMatchRecorded;
 
   static const Map<int, StageMeta> stages = {
     1: StageMeta(
@@ -126,6 +137,11 @@ class DuelController extends ChangeNotifier {
   DuelSelection? _selection;
   bool _aiBusy = false;
   bool _disposed = false;
+  bool _matchRecorded = false;
+  int _playerFusions = 0;
+  int _playerTraps = 0;
+  int _playerDirectDamage = 0;
+  final Map<String, int> _playerFusionUsage = {};
   String? _statusMessage;
   final List<String> _logs = [];
 
@@ -152,6 +168,13 @@ class DuelController extends ChangeNotifier {
     AiDifficulty.hard => '🤖 Zor',
   };
 
+  MatchMode get _resolvedMatchMode {
+    if (matchMode != null) return matchMode!;
+    if (customInitialState != null) return MatchMode.dailyPuzzle;
+    if (customConfig != null) return MatchMode.tournament;
+    return stage > 0 ? MatchMode.onboarding : MatchMode.freeDuel;
+  }
+
   void startStage(int stageNum) {
     final baseMeta = stages[stageNum] ?? stages[0]!;
     _stageMeta = StageMeta(
@@ -166,6 +189,11 @@ class DuelController extends ChangeNotifier {
     );
     _selection = null;
     _aiBusy = false;
+    _matchRecorded = false;
+    _playerFusions = 0;
+    _playerTraps = 0;
+    _playerDirectDamage = 0;
+    _playerFusionUsage.clear();
     _statusMessage = null;
     _logs.clear();
 
@@ -508,6 +536,11 @@ class DuelController extends ChangeNotifier {
             if (discoveredFusions.add(ev.fusion.fusionKey!)) {
               newlyDiscovered.add(ev.fusion.fusionKey!);
             }
+            if (ev.side == PlayerSide.player) {
+              _playerFusions++;
+              _playerFusionUsage[ev.fusion.fusionKey!] =
+                  (_playerFusionUsage[ev.fusion.fusionKey!] ?? 0) + 1;
+            }
           }
           _pushLog(
             '✨ ${ev.side == PlayerSide.player ? 'Sen' : 'Rakip'} Füzyon: ${ev.fusion.icon} ${ev.fusion.name} (${ev.fusion.atk}/${ev.fusion.hp})',
@@ -517,6 +550,7 @@ class DuelController extends ChangeNotifier {
             (offset) => vfxGame?.playFusionBurst(offset),
           );
         case TrapRevealedEvent():
+          if (ev.owner == PlayerSide.player) _playerTraps++;
           final el = ElementsCatalog.of(ev.element);
           _pushLog(
             '🃏 ${ev.owner == PlayerSide.player ? 'Sen' : 'Rakip'} açtı: ${el.icon} ${el.trapName}',
@@ -548,6 +582,9 @@ class DuelController extends ChangeNotifier {
             (offset) => vfxGame?.playFusionBurst(offset),
           );
         case LpChangedEvent():
+          if (ev.side == PlayerSide.enemy && ev.delta < 0) {
+            _playerDirectDamage += -ev.delta;
+          }
           final who = ev.side == PlayerSide.player ? 'Sen' : 'Rakip';
           final sign = ev.delta > 0 ? '+${ev.delta}' : '${ev.delta}';
           _pushLog('💥 $who $sign LP (${ev.newLp} LP)');
@@ -579,6 +616,25 @@ class DuelController extends ChangeNotifier {
                 ? '🏆 Zafer! Rakibi yendin!'
                 : '💥 Maç bitti!',
           );
+          if (!_matchRecorded) {
+            _matchRecorded = true;
+            final now = DateTime.now().toUtc();
+            onMatchRecorded?.call(
+              MatchRecord(
+                id: 'm_${now.microsecondsSinceEpoch}',
+                mode: _resolvedMatchMode,
+                opponentName: _stageMeta.enemyName,
+                winner: ev.winner,
+                turnsPlayed: _state.turn,
+                remainingLp: _state.player.lp,
+                fusionsPerformed: _playerFusions,
+                trapsActivated: _playerTraps,
+                playedAtIso: now.toIso8601String(),
+              ),
+              fusionCounts: Map<String, int>.from(_playerFusionUsage),
+              directDamageDealt: _playerDirectDamage,
+            );
+          }
         case CardDrawnEvent() || AttackDeclaredEvent() || ChainLinkNegatedEvent():
           break;
       }

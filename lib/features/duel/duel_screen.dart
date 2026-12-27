@@ -8,6 +8,7 @@ import '../../app/theme/alchemy_theme.dart';
 import '../../core/data/elements_catalog.dart';
 import '../../core/engine/models/element_type.dart';
 import '../../core/engine/models/match_models.dart';
+import '../../core/engine/models/player_stats.dart';
 import '../../core/engine/modifiers/rule_modifier.dart';
 import '../../vfx/arena_vfx_game.dart';
 import '../../vfx/slot_anchor_registry.dart';
@@ -33,8 +34,10 @@ class DuelScreen extends StatefulWidget {
     this.customEnemyName,
     this.customRuleBanner,
     this.modifiers = const [],
+    this.matchMode,
     this.returnResultOnFinish = false,
     this.onFusionsDiscovered,
+    this.onMatchRecorded,
   });
 
   final int initialStage;
@@ -50,8 +53,10 @@ class DuelScreen extends StatefulWidget {
   final String? customEnemyName;
   final String? customRuleBanner;
   final List<RuleModifier> modifiers;
+  final MatchMode? matchMode;
   final bool returnResultOnFinish;
   final void Function(Set<String> fusions)? onFusionsDiscovered;
+  final MatchRecordedCallback? onMatchRecorded;
 
   @override
   State<DuelScreen> createState() => _DuelScreenState();
@@ -83,7 +88,9 @@ class _DuelScreenState extends State<DuelScreen> {
       customEnemyName: widget.customEnemyName,
       customRuleBanner: widget.customRuleBanner,
       modifiers: widget.modifiers,
+      matchMode: widget.matchMode,
       onFusionsDiscovered: widget.onFusionsDiscovered,
+      onMatchRecorded: widget.onMatchRecorded,
     );
   }
 

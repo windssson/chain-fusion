@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/config/game_settings.dart';
 import 'app/router/app_router.dart';
 import 'app/theme/alchemy_theme.dart';
+import 'services/auth_service.dart';
 import 'services/progress_service.dart';
 import 'services/supabase_service.dart';
 
@@ -14,6 +15,7 @@ Future<void> main() async {
   final settings = await SupabaseService.fetchGameSettings();
   final progressController = PlayerProgressController();
   await progressController.load();
+  await AuthService.ensureGuestSession(progressController);
   runApp(
     ChainFusionApp(
       settings: settings,

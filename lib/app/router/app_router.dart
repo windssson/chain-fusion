@@ -2,12 +2,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/engine/models/element_type.dart';
 import '../../core/engine/models/match_models.dart';
+import '../../core/engine/models/player_stats.dart';
 import '../../core/engine/modifiers/rule_modifier.dart';
 import '../../features/codex/fusion_codex_screen.dart';
 import '../../features/daily_puzzle/daily_puzzle_screen.dart';
 import '../../features/deck_builder/deck_builder_screen.dart';
 import '../../features/duel/duel_screen.dart';
 import '../../features/lobby/home_lobby_screen.dart';
+import '../../features/profile/profile_screen.dart';
 import '../../features/pvp/pvp_lobby_screen.dart';
 import '../../features/tournament/tournament_screen.dart';
 import '../../services/progress_service.dart';
@@ -24,6 +26,7 @@ class AppRoutes {
   static const String codex = '/codex';
   static const String puzzle = '/puzzle';
   static const String pvp = '/pvp';
+  static const String profile = '/profile';
 }
 
 /// Typed navigation payload passed to `/duel` via `context.push(AppRoutes.duel, extra: ...)`.
@@ -39,6 +42,7 @@ class DuelRouteArgs {
     this.customEnemyName,
     this.customRuleBanner,
     this.modifiers = const [],
+    this.matchMode,
     this.returnResultOnFinish = false,
     this.aiStepDelay = const Duration(milliseconds: 420),
     this.seed,
@@ -54,6 +58,7 @@ class DuelRouteArgs {
   final String? customEnemyName;
   final String? customRuleBanner;
   final List<RuleModifier> modifiers;
+  final MatchMode? matchMode;
   final bool returnResultOnFinish;
   final Duration aiStepDelay;
   final int? seed;
@@ -94,10 +99,12 @@ GoRouter createAppRouter({
             customEnemyName: args.customEnemyName,
             customRuleBanner: args.customRuleBanner,
             modifiers: args.modifiers,
+            matchMode: args.matchMode,
             returnResultOnFinish: args.returnResultOnFinish,
             aiStepDelay: args.aiStepDelay,
             seed: args.seed,
             onFusionsDiscovered: progressController.addDiscoveredFusions,
+            onMatchRecorded: progressController.recordMatchResult,
           );
         },
       ),
@@ -132,6 +139,12 @@ GoRouter createAppRouter({
         path: AppRoutes.pvp,
         builder: (context, state) => PvpLobbyScreen(
           settings: settings,
+          progressController: progressController,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.profile,
+        builder: (context, state) => ProfileScreen(
           progressController: progressController,
         ),
       ),

@@ -33,3 +33,4 @@ flutter run \
 - [x] **Week 2:** Vertical Dark Fantasy Duel UI, drag-and-drop & tap controls, Visual VS Chain panel, 3-Mini-Match onboarding, Fusion Codex, Flame VFX bridge
 - [x] **Week 3:** `flutter_screenutil` responsive scaling (`390×844`), 12→16→20 card unlock progression, Deck Builder, 8-match Roguelike Tournament (6 Relics + 2 Bosses), local `SharedPreferences` save
 - [x] **Week 4:** `go_router` declarative navigation (`AppRouter`), 5 Daily 1-Turn Lethal Puzzles, `game_settings`-gated 1v1 PvP Lobby + 15s Bot Fallback, Supabase Edge Functions (`match-create`, `match-join`, `match-action`)
+- [x] **Milestone 5:** Guest-first auth (`signInAnonymously`), lossless Google account linking (`linkIdentity`), Dark Fantasy Profile & Match Statistics (`/profile`), automatic telemetry, and `match_history` SQL migration
