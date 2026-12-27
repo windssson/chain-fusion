@@ -1,12 +1,17 @@
 import 'package:chain_fusion/app/config/game_settings.dart';
+import 'package:chain_fusion/core/engine/models/match_models.dart';
+import 'package:chain_fusion/core/engine/models/player_progress.dart';
+import 'package:chain_fusion/core/engine/models/player_stats.dart';
 import 'package:chain_fusion/features/codex/fusion_codex_screen.dart';
 import 'package:chain_fusion/features/daily_puzzle/daily_puzzle_screen.dart';
 import 'package:chain_fusion/features/deck_builder/deck_builder_screen.dart';
 import 'package:chain_fusion/features/duel/duel_screen.dart';
 import 'package:chain_fusion/features/duel/widgets/duel_card_widget.dart';
+import 'package:chain_fusion/features/profile/profile_screen.dart';
 import 'package:chain_fusion/features/pvp/pvp_lobby_screen.dart';
 import 'package:chain_fusion/features/tournament/tournament_screen.dart';
 import 'package:chain_fusion/main.dart';
+import 'package:chain_fusion/services/progress_service.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,17 +27,50 @@ Widget _wrapWithScreenUtil(Widget home) {
 
 void main() {
   testWidgets(
-    'GoRouter navigates cleanly from Lobby to Codex, Deck, Tournament, Puzzle, and PvP',
+    'GoRouter navigates cleanly from Lobby to Profile, Codex, Deck, Tournament, Puzzle, and PvP',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const ChainFusionApp());
+      final seeded = PlayerProgress.initial(guestId: 'guest_4242')
+          .withRecordedMatch(
+            const MatchRecord(
+              id: 'm1',
+              mode: MatchMode.freeDuel,
+              opponentName: 'Simya Düellocusu',
+              winner: MatchWinner.player,
+              turnsPlayed: 5,
+              remainingLp: 15,
+              fusionsPerformed: 2,
+              trapsActivated: 1,
+              playedAtIso: '2026-12-26T22:00:00Z',
+            ),
+            fusionCounts: const {'fire+iron': 2},
+          );
+      final progressController = PlayerProgressController(seeded);
+
+      await tester.pumpWidget(
+        ChainFusionApp(progressController: progressController),
+      );
       await tester.pump();
 
       expect(find.text('⚔️ CHAIN FUSION'), findsOneWidget);
+
+      // 0. Profile & Match Stats
+      await tester.tap(find.text('Profil →'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.text('Google Hesabını Bağla'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -450));
+      await tester.pump();
+      expect(find.textContaining('Lav Golemi'), findsOneWidget);
+      expect(find.text('ZAFER'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       // 1. Codex
       await tester.tap(find.textContaining('📖 Kodeks'));

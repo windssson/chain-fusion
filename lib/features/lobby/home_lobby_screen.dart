@@ -73,6 +73,82 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          InkWell(
+                            onTap: () => context.push(AppRoutes.profile),
+                            borderRadius: BorderRadius.circular(14.r),
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 12.w,
+                                vertical: 9.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AlchemyTheme.stoneCard,
+                                borderRadius: BorderRadius.circular(14.r),
+                                border: Border.all(
+                                  color: AlchemyTheme.stoneBorder,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    p.profile.avatarIcon,
+                                    style: TextStyle(fontSize: 22.sp),
+                                  ),
+                                  SizedBox(width: 10.w),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          p.profile.displayName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13.sp,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Sv. ${p.profile.level} • ${p.stats.wins}G ${p.stats.losses}M • ${p.profile.isGuest ? 'Misafir' : 'Google ✓'}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10.5.sp,
+                                            color: AlchemyTheme.mutedAsh,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(width: 6.w),
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 8.w,
+                                      vertical: 4.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AlchemyTheme.obsidianBg,
+                                      borderRadius: BorderRadius.circular(8.r),
+                                      border: Border.all(
+                                        color: AlchemyTheme.alchemyGold
+                                            .withAlpha(140),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Profil →',
+                                      style: TextStyle(
+                                        fontSize: 11.sp,
+                                        fontWeight: FontWeight.w800,
+                                        color: AlchemyTheme.alchemyGold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 16.h),
                           Text(
                             '⚔️ CHAIN FUSION',
                             textAlign: TextAlign.center,

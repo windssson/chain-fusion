@@ -1,11 +1,14 @@
 import '../../data/elements_catalog.dart';
 import 'element_type.dart';
+import 'player_stats.dart';
 
-/// Persistent player progression model (12 -> 16 -> 20 card deck unlock,
-/// owned element copies, active custom deck, discovered fusions, and gold).
-/// Pure Dart so it can serialize to both local SharedPreferences and Supabase.
+/// Persistent player progression model (profile, stats, 12 -> 16 -> 20 card
+/// deck unlock, owned copies, active custom deck, discovered fusions, gold).
+/// Pure Dart so it serializes cleanly to both SharedPreferences and Supabase.
 class PlayerProgress {
   const PlayerProgress({
+    required this.profile,
+    required this.stats,
     required this.ownedCards,
     required this.activeDeck,
     required this.maxDeckSize,
@@ -20,6 +23,8 @@ class PlayerProgress {
   static const int maxCopiesPerElement = 4;
   static const int fourthCopyPrice = 50;
 
+  final PlayerProfile profile;
+  final PlayerStats stats;
   final Map<ElementType, int> ownedCards;
   final List<ElementType> activeDeck;
   final int maxDeckSize;
@@ -29,8 +34,10 @@ class PlayerProgress {
   final bool finalBossDefeated;
   final Set<String> discoveredFusions;
 
-  factory PlayerProgress.initial() {
+  factory PlayerProgress.initial({String? guestId}) {
     return PlayerProgress(
+      profile: PlayerProfile.guest(guestId: guestId),
+      stats: const PlayerStats(),
       ownedCards: const {
         ElementType.fire: 3,
         ElementType.iron: 3,
@@ -123,7 +130,29 @@ class PlayerProgress {
     );
   }
 
+  /// Records a completed match into `stats` and grants match XP to `profile`.
+  PlayerProgress withRecordedMatch(
+    MatchRecord record, {
+    Map<String, int> fusionCounts = const {},
+    int directDamageDealt = 0,
+  }) {
+    final gainedXp = switch (record.mode) {
+      MatchMode.dailyPuzzle => record.winner.name == 'player' ? 25 : 5,
+      _ => record.winner.name == 'player' ? 35 : 15,
+    };
+    return copyWith(
+      profile: profile.addXp(gainedXp),
+      stats: stats.recordMatch(
+        record,
+        fusionCounts: fusionCounts,
+        directDamageDealt: directDamageDealt,
+      ),
+    );
+  }
+
   PlayerProgress copyWith({
+    PlayerProfile? profile,
+    PlayerStats? stats,
     Map<ElementType, int>? ownedCards,
     List<ElementType>? activeDeck,
     int? maxDeckSize,
@@ -134,6 +163,8 @@ class PlayerProgress {
     Set<String>? discoveredFusions,
   }) {
     return PlayerProgress(
+      profile: profile ?? this.profile,
+      stats: stats ?? this.stats,
       ownedCards: ownedCards ?? Map<ElementType, int>.from(this.ownedCards),
       activeDeck: activeDeck ?? List<ElementType>.from(this.activeDeck),
       maxDeckSize: maxDeckSize ?? this.maxDeckSize,
@@ -147,6 +178,8 @@ class PlayerProgress {
   }
 
   Map<String, dynamic> toJson() => {
+    'profile': profile.toJson(),
+    'stats': stats.toJson(),
     'ownedCards': {
       for (final e in ownedCards.entries) e.key.id: e.value,
     },
@@ -161,6 +194,8 @@ class PlayerProgress {
 
   factory PlayerProgress.fromJson(Map<String, dynamic> json) {
     final base = PlayerProgress.initial();
+    final rawProfile = json['profile'] as Map<String, dynamic>?;
+    final rawStats = json['stats'] as Map<String, dynamic>?;
     final rawOwned = json['ownedCards'] as Map<String, dynamic>?;
     final owned = <ElementType, int>{
       for (final el in ElementType.values)
@@ -173,6 +208,10 @@ class PlayerProgress {
     final rawFusions = json['discoveredFusions'] as List<dynamic>?;
 
     return PlayerProgress(
+      profile: rawProfile != null
+          ? PlayerProfile.fromJson(rawProfile)
+          : base.profile,
+      stats: rawStats != null ? PlayerStats.fromJson(rawStats) : base.stats,
       ownedCards: owned,
       activeDeck: deck,
       maxDeckSize: (json['maxDeckSize'] as num?)?.toInt() ?? base.maxDeckSize,
