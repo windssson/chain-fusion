@@ -8,18 +8,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/engine/models/element_type.dart';
 import '../core/engine/models/player_progress.dart';
 import '../core/engine/models/player_stats.dart';
+import '../core/engine/models/quests_and_rewards.dart';
 import 'supabase_service.dart';
 
-/// Persists offline player progression, profile, and match stats using
-/// `SharedPreferences` and performs best-effort cloud sync when Supabase is ready.
+/// Persists offline player progression, profile, league ELO, daily quests,
+/// login streak, and milestone rewards using `SharedPreferences` + Supabase sync.
 class PlayerProgressController extends ChangeNotifier {
   PlayerProgressController([PlayerProgress? initial])
-    : _progress = initial ?? PlayerProgress.initial(guestId: _generateGuestId());
+    : _progress =
+          initial ?? PlayerProgress.initial(guestId: _generateGuestId());
 
   static const String _storageKey = 'chain_fusion_progress_v1';
 
   PlayerProgress _progress;
   PlayerProgress get progress => _progress;
+
+  String get todayKey => DailyQuestState.dateKeyOf(DateTime.now());
+  int get unclaimedRewardsCount => _progress.totalUnclaimedRewards(todayKey);
 
   static String _generateGuestId() {
     final code = 1000 + Random().nextInt(9000);
@@ -32,11 +37,22 @@ class PlayerProgressController extends ChangeNotifier {
       final raw = prefs.getString(_storageKey);
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw) as Map<String, dynamic>;
-        _progress = PlayerProgress.fromJson(decoded);
+        _progress = PlayerProgress.fromJson(
+          decoded,
+        ).ensureDailyQuestsForDate(todayKey);
         notifyListeners();
       }
     } catch (_) {
       // Safe fallback when SharedPreferences is unavailable (e.g. widget tests)
+    }
+  }
+
+  void ensureTodayQuests() {
+    final refreshed = _progress.ensureDailyQuestsForDate(todayKey);
+    if (!identical(refreshed, _progress)) {
+      _progress = refreshed;
+      notifyListeners();
+      _save();
     }
   }
 
@@ -59,12 +75,17 @@ class PlayerProgressController extends ChangeNotifier {
         'is_guest': _progress.profile.isGuest,
         'google_email': _progress.profile.googleEmail,
         'elo': _progress.profile.elo,
+        'league_tier': _progress.leagueTier.id.name,
         'level': _progress.profile.level,
         'xp': _progress.profile.xp,
         'gold': _progress.gold,
         'max_deck_size': _progress.maxDeckSize,
         'discovered_fusions': _progress.discoveredFusions.toList(),
         'stats': _progress.stats.toJson(),
+        'login_streak': _progress.loginStreak.streakDay,
+        'last_checkin_date': _progress.loginStreak.lastClaimDateKey,
+        'daily_quest_state': _progress.dailyQuests.toJson(),
+        'claimed_rewards': _progress.claimedMilestones.toList(),
       }).eq('id', user.id);
     } catch (_) {
       // Best-effort offline-tolerant cloud sync
@@ -122,6 +143,7 @@ class PlayerProgressController extends ChangeNotifier {
       record,
       fusionCounts: fusionCounts,
       directDamageDealt: directDamageDealt,
+      todayKey: todayKey,
     );
     notifyListeners();
     _save();
@@ -144,6 +166,42 @@ class PlayerProgressController extends ChangeNotifier {
         'traps_activated': record.trapsActivated,
       });
     } catch (_) {}
+  }
+
+  bool claimDailyQuest(String questId) {
+    final next = _progress.tryClaimDailyQuest(questId);
+    if (next == null) return false;
+    _progress = next;
+    notifyListeners();
+    _save();
+    return true;
+  }
+
+  bool claimDailyBonusChest() {
+    final next = _progress.tryClaimDailyBonusChest();
+    if (next == null) return false;
+    _progress = next;
+    notifyListeners();
+    _save();
+    return true;
+  }
+
+  bool claimDailyCheckIn() {
+    final next = _progress.tryClaimDailyCheckIn(todayKey);
+    if (next == null) return false;
+    _progress = next;
+    notifyListeners();
+    _save();
+    return true;
+  }
+
+  bool claimMilestone(String milestoneId) {
+    final next = _progress.tryClaimMilestone(milestoneId);
+    if (next == null) return false;
+    _progress = next;
+    notifyListeners();
+    _save();
+    return true;
   }
 
   String? saveDeck(List<ElementType> candidate) {

@@ -1,14 +1,19 @@
 import '../../data/elements_catalog.dart';
+import '../../data/leagues_catalog.dart';
 import 'element_type.dart';
 import 'player_stats.dart';
+import 'quests_and_rewards.dart';
 
-/// Persistent player progression model (profile, stats, 12 -> 16 -> 20 card
-/// deck unlock, owned copies, active custom deck, discovered fusions, gold).
+/// Persistent player progression model (profile, league/ELO, stats, daily quests,
+/// 7-day check-in, milestone rewards, 12 -> 16 -> 20 card deck unlock, gold).
 /// Pure Dart so it serializes cleanly to both SharedPreferences and Supabase.
 class PlayerProgress {
   const PlayerProgress({
     required this.profile,
     required this.stats,
+    required this.dailyQuests,
+    required this.loginStreak,
+    required this.claimedMilestones,
     required this.ownedCards,
     required this.activeDeck,
     required this.maxDeckSize,
@@ -25,6 +30,9 @@ class PlayerProgress {
 
   final PlayerProfile profile;
   final PlayerStats stats;
+  final DailyQuestState dailyQuests;
+  final LoginStreakState loginStreak;
+  final Set<String> claimedMilestones;
   final Map<ElementType, int> ownedCards;
   final List<ElementType> activeDeck;
   final int maxDeckSize;
@@ -34,10 +42,14 @@ class PlayerProgress {
   final bool finalBossDefeated;
   final Set<String> discoveredFusions;
 
-  factory PlayerProgress.initial({String? guestId}) {
+  factory PlayerProgress.initial({String? guestId, String? dateKey}) {
+    final today = dateKey ?? DailyQuestState.dateKeyOf(DateTime.now());
     return PlayerProgress(
       profile: PlayerProfile.guest(guestId: guestId),
       stats: const PlayerStats(),
+      dailyQuests: DailyQuestState.forDateKey(today),
+      loginStreak: const LoginStreakState(),
+      claimedMilestones: const {},
       ownedCards: const {
         ElementType.fire: 3,
         ElementType.iron: 3,
@@ -56,12 +68,32 @@ class PlayerProgress {
     );
   }
 
+  LeagueTierDef get leagueTier => LeagueSystem.tierForElo(profile.elo);
+
   int ownedCount(ElementType el) => ownedCards[el] ?? 0;
 
   bool isElementUnlocked(ElementType el) => ownedCount(el) > 0;
 
   int totalOwnedCards() =>
       ownedCards.values.fold<int>(0, (sum, count) => sum + count);
+
+  /// Total unclaimed rewards badge count (daily check-in + quests + bonus chest + milestones).
+  int totalUnclaimedRewards(String todayKey) {
+    final checkIn = loginStreak.canClaimToday(todayKey) ? 1 : 0;
+    final quests = dailyQuests.dateKey == todayKey
+        ? dailyQuests.unclaimedCount
+        : 0;
+    final milestones = MilestonesCatalog.all
+        .where((m) => m.isReached(this) && !claimedMilestones.contains(m.id))
+        .length;
+    return checkIn + quests + milestones;
+  }
+
+  /// Refreshes daily quests if the calendar date rolled over.
+  PlayerProgress ensureDailyQuestsForDate(String todayKey) {
+    if (dailyQuests.dateKey == todayKey) return this;
+    return copyWith(dailyQuests: DailyQuestState.forDateKey(todayKey));
+  }
 
   /// Validates a custom deck against current deck size bounds and owned copies.
   String? validateDeck(List<ElementType> candidate) {
@@ -130,29 +162,95 @@ class PlayerProgress {
     );
   }
 
-  /// Records a completed match into `stats` and grants match XP to `profile`.
+  /// Records a completed match: updates stats, XP/Level, League ELO, and Daily Quests!
   PlayerProgress withRecordedMatch(
     MatchRecord record, {
     Map<String, int> fusionCounts = const {},
     int directDamageDealt = 0,
+    String? todayKey,
   }) {
+    final dateKey = todayKey ?? DailyQuestState.dateKeyOf(DateTime.now());
+    final synced = ensureDailyQuestsForDate(dateKey);
+
     final gainedXp = switch (record.mode) {
       MatchMode.dailyPuzzle => record.winner.name == 'player' ? 25 : 5,
       _ => record.winner.name == 'player' ? 35 : 15,
     };
-    return copyWith(
-      profile: profile.addXp(gainedXp),
-      stats: stats.recordMatch(
+    final eloDelta = LeagueSystem.calculateEloDelta(
+      playerElo: synced.profile.elo,
+      winner: record.winner,
+      mode: record.mode,
+      currentWinStreak: synced.stats.currentWinStreak,
+    );
+    final nextElo = LeagueSystem.applyEloDelta(synced.profile.elo, eloDelta);
+
+    return synced.copyWith(
+      profile: synced.profile.addXp(gainedXp).copyWith(elo: nextElo),
+      stats: synced.stats.recordMatch(
         record,
         fusionCounts: fusionCounts,
         directDamageDealt: directDamageDealt,
       ),
+      dailyQuests: synced.dailyQuests.applyMatch(
+        record,
+        directDamageDealt: directDamageDealt,
+      ),
+    );
+  }
+
+  PlayerProgress? tryClaimDailyQuest(String questId) {
+    DailyQuestItem? hit;
+    for (final q in dailyQuests.quests) {
+      if (q.id == questId) {
+        hit = q;
+        break;
+      }
+    }
+    if (hit == null || !hit.isClaimable) return null;
+    return copyWith(
+      dailyQuests: dailyQuests.markQuestClaimed(questId),
+      gold: gold + hit.goldReward,
+      profile: profile.addXp(hit.xpReward),
+    );
+  }
+
+  PlayerProgress? tryClaimDailyBonusChest() {
+    if (!dailyQuests.isBonusChestClaimable) return null;
+    return copyWith(
+      dailyQuests: dailyQuests.markBonusChestClaimed(),
+      gold: gold + DailyQuestState.bonusChestGold,
+      profile: profile.addXp(DailyQuestState.bonusChestXp),
+    );
+  }
+
+  PlayerProgress? tryClaimDailyCheckIn(String todayKey) {
+    if (!loginStreak.canClaimToday(todayKey)) return null;
+    final reward = loginStreak.nextRewardGold;
+    return copyWith(
+      loginStreak: loginStreak.claimToday(todayKey),
+      gold: gold + reward,
+      profile: profile.addXp(15),
+    );
+  }
+
+  PlayerProgress? tryClaimMilestone(String milestoneId) {
+    if (claimedMilestones.contains(milestoneId)) return null;
+    final def = MilestonesCatalog.byId(milestoneId);
+    if (def == null || !def.isReached(this)) return null;
+    final nextClaimed = Set<String>.from(claimedMilestones)..add(milestoneId);
+    return copyWith(
+      claimedMilestones: nextClaimed,
+      gold: gold + def.goldReward,
+      profile: profile.addXp(def.xpReward),
     );
   }
 
   PlayerProgress copyWith({
     PlayerProfile? profile,
     PlayerStats? stats,
+    DailyQuestState? dailyQuests,
+    LoginStreakState? loginStreak,
+    Set<String>? claimedMilestones,
     Map<ElementType, int>? ownedCards,
     List<ElementType>? activeDeck,
     int? maxDeckSize,
@@ -165,6 +263,10 @@ class PlayerProgress {
     return PlayerProgress(
       profile: profile ?? this.profile,
       stats: stats ?? this.stats,
+      dailyQuests: dailyQuests ?? this.dailyQuests,
+      loginStreak: loginStreak ?? this.loginStreak,
+      claimedMilestones:
+          claimedMilestones ?? Set<String>.from(this.claimedMilestones),
       ownedCards: ownedCards ?? Map<ElementType, int>.from(this.ownedCards),
       activeDeck: activeDeck ?? List<ElementType>.from(this.activeDeck),
       maxDeckSize: maxDeckSize ?? this.maxDeckSize,
@@ -180,6 +282,9 @@ class PlayerProgress {
   Map<String, dynamic> toJson() => {
     'profile': profile.toJson(),
     'stats': stats.toJson(),
+    'dailyQuests': dailyQuests.toJson(),
+    'loginStreak': loginStreak.toJson(),
+    'claimedMilestones': claimedMilestones.toList(),
     'ownedCards': {
       for (final e in ownedCards.entries) e.key.id: e.value,
     },
@@ -196,6 +301,9 @@ class PlayerProgress {
     final base = PlayerProgress.initial();
     final rawProfile = json['profile'] as Map<String, dynamic>?;
     final rawStats = json['stats'] as Map<String, dynamic>?;
+    final rawQuests = json['dailyQuests'] as Map<String, dynamic>?;
+    final rawLogin = json['loginStreak'] as Map<String, dynamic>?;
+    final rawMilestones = json['claimedMilestones'] as List<dynamic>?;
     final rawOwned = json['ownedCards'] as Map<String, dynamic>?;
     final owned = <ElementType, int>{
       for (final el in ElementType.values)
@@ -212,6 +320,15 @@ class PlayerProgress {
           ? PlayerProfile.fromJson(rawProfile)
           : base.profile,
       stats: rawStats != null ? PlayerStats.fromJson(rawStats) : base.stats,
+      dailyQuests: rawQuests != null
+          ? DailyQuestState.fromJson(rawQuests)
+          : base.dailyQuests,
+      loginStreak: rawLogin != null
+          ? LoginStreakState.fromJson(rawLogin)
+          : base.loginStreak,
+      claimedMilestones: rawMilestones != null
+          ? rawMilestones.cast<String>().toSet()
+          : const {},
       ownedCards: owned,
       activeDeck: deck,
       maxDeckSize: (json['maxDeckSize'] as num?)?.toInt() ?? base.maxDeckSize,

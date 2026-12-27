@@ -8,9 +8,11 @@ import '../../features/codex/fusion_codex_screen.dart';
 import '../../features/daily_puzzle/daily_puzzle_screen.dart';
 import '../../features/deck_builder/deck_builder_screen.dart';
 import '../../features/duel/duel_screen.dart';
+import '../../features/leaderboard/leaderboard_screen.dart';
 import '../../features/lobby/home_lobby_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/pvp/pvp_lobby_screen.dart';
+import '../../features/quests/quests_rewards_screen.dart';
 import '../../features/tournament/tournament_screen.dart';
 import '../../services/progress_service.dart';
 import '../config/game_settings.dart';
@@ -27,6 +29,8 @@ class AppRoutes {
   static const String puzzle = '/puzzle';
   static const String pvp = '/pvp';
   static const String profile = '/profile';
+  static const String leaderboard = '/leaderboard';
+  static const String quests = '/quests';
 }
 
 /// Typed navigation payload passed to `/duel` via `context.push(AppRoutes.duel, extra: ...)`.
@@ -145,6 +149,18 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.profile,
         builder: (context, state) => ProfileScreen(
+          progressController: progressController,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.leaderboard,
+        builder: (context, state) => LeaderboardScreen(
+          progressController: progressController,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.quests,
+        builder: (context, state) => QuestsRewardsScreen(
           progressController: progressController,
         ),
       ),

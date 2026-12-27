@@ -182,9 +182,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                   SizedBox(height: 4.h),
                                   Text(
-                                    'Sv. ${profile.level} • ${profile.elo} ELO • 🪙 ${progress.gold}',
+                                    '${progress.leagueTier.icon} ${progress.leagueTier.name} • ${profile.elo} ELO • Sv.${profile.level} • 🪙${progress.gold}',
                                     style: TextStyle(
-                                      fontSize: 11.5.sp,
+                                      fontSize: 11.sp,
                                       color: AlchemyTheme.mutedAsh,
                                       fontWeight: FontWeight.w700,
                                     ),
