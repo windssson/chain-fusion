@@ -110,7 +110,7 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
                                           ),
                                         ),
                                         Text(
-                                          'Sv. ${p.profile.level} • ${p.stats.wins}G ${p.stats.losses}M • ${p.profile.isGuest ? 'Misafir' : 'Google ✓'}',
+                                          '${p.leagueTier.icon} ${p.leagueTier.name} (${p.profile.elo}) • Sv.${p.profile.level}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -148,7 +148,7 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
                               ),
                             ),
                           ),
-                          SizedBox(height: 16.h),
+                          SizedBox(height: 14.h),
                           Text(
                             '⚔️ CHAIN FUSION',
                             textAlign: TextAlign.center,
@@ -169,7 +169,7 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          SizedBox(height: 20.h),
+                          SizedBox(height: 18.h),
                           FilledButton.icon(
                             onPressed: () => context.push(AppRoutes.tournament),
                             icon: const Icon(Icons.emoji_events_rounded),
@@ -213,6 +213,63 @@ class _HomeLobbyScreenState extends State<HomeLobbyScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 12.5.sp,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 9.h),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () =>
+                                      context.push(AppRoutes.leaderboard),
+                                  style: _secondaryBtnStyle(),
+                                  icon: Icon(
+                                    Icons.leaderboard_rounded,
+                                    size: 18.sp,
+                                  ),
+                                  label: Text(
+                                    '🏅 Liderlik',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5.sp,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 8.w),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () =>
+                                      context.push(AppRoutes.quests),
+                                  style: _secondaryBtnStyle(
+                                    borderColor:
+                                        widget.progressController
+                                                .unclaimedRewardsCount >
+                                            0
+                                        ? AlchemyTheme.venomEmerald
+                                        : AlchemyTheme.stoneBorder,
+                                  ),
+                                  icon: Icon(
+                                    Icons.card_giftcard_rounded,
+                                    size: 18.sp,
+                                  ),
+                                  label: Text(
+                                    widget.progressController
+                                                .unclaimedRewardsCount >
+                                            0
+                                        ? '🎁 Ödüller (${widget.progressController.unclaimedRewardsCount})'
+                                        : '🎁 Ödüller',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),

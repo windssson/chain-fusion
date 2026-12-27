@@ -7,8 +7,10 @@ import 'package:chain_fusion/features/daily_puzzle/daily_puzzle_screen.dart';
 import 'package:chain_fusion/features/deck_builder/deck_builder_screen.dart';
 import 'package:chain_fusion/features/duel/duel_screen.dart';
 import 'package:chain_fusion/features/duel/widgets/duel_card_widget.dart';
+import 'package:chain_fusion/features/leaderboard/leaderboard_screen.dart';
 import 'package:chain_fusion/features/profile/profile_screen.dart';
 import 'package:chain_fusion/features/pvp/pvp_lobby_screen.dart';
+import 'package:chain_fusion/features/quests/quests_rewards_screen.dart';
 import 'package:chain_fusion/features/tournament/tournament_screen.dart';
 import 'package:chain_fusion/main.dart';
 import 'package:chain_fusion/services/progress_service.dart';
@@ -27,7 +29,7 @@ Widget _wrapWithScreenUtil(Widget home) {
 
 void main() {
   testWidgets(
-    'GoRouter navigates cleanly from Lobby to Profile, Codex, Deck, Tournament, Puzzle, and PvP',
+    'GoRouter navigates cleanly across Lobby, Profile, Leaderboard, Quests, Codex, Deck, Tournament, Puzzle, and PvP',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -72,7 +74,30 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 1. Codex
+      // 1. Leaderboard & Leagues
+      await tester.tap(find.text('🏅 Liderlik'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(LeaderboardScreen), findsOneWidget);
+      expect(find.textContaining('Bronz Simyacı'), findsWidgets);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // 2. Daily Quests & 7-Day Check-In Claim
+      await tester.tap(find.textContaining('🎁 Ödüller'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(QuestsRewardsScreen), findsOneWidget);
+      await tester.tap(find.textContaining('Gün 1 Ödülünü Al'));
+      await tester.pump();
+      expect(find.text('Bugünkü Giriş Ödülü Alındı ✓'), findsOneWidget);
+      expect(progressController.progress.gold, 20);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // 3. Codex
       await tester.tap(find.textContaining('📖 Kodeks'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -81,7 +106,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 2. Deck Builder
+      // 4. Deck Builder
       await tester.tap(find.textContaining('🃏 Deste'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -91,7 +116,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 3. Tournament
+      // 5. Tournament
       await tester.tap(find.text('🏆 Roguelike Turnuva (8 Maç)'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -101,7 +126,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 4. Daily Puzzle
+      // 6. Daily Puzzle
       await tester.tap(find.text('🧩 Bulmaca'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -111,7 +136,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 5. 1v1 PvP Lobby (default game_settings -> Ranked locked)
+      // 7. 1v1 PvP Lobby
       await tester.tap(find.text('🌐 1v1 PvP'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
